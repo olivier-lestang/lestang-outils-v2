@@ -347,7 +347,7 @@ int main() {
               for (const auto value : values) {
                 auto bits = static_cast<std::uint64_t>(value);
                 for (int shift = 0; shift < 64; shift += 8) {
-                  digest ^= (bits >> shift) & 0xffu;
+                  digest ^= static_cast<std::uint32_t>((bits >> shift) & 0xffu);
                   digest *= 16777619u;
                 }
               }
