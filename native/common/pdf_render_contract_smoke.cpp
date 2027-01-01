@@ -366,4 +366,3 @@ int main() {
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
-

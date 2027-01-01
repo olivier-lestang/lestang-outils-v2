@@ -65,4 +65,3 @@ flutter:
     # lot 337: the pinned PP-OCR assets of the OCR button, the onnx
     # weights and the yml dictionaries ride assets/ocr/
     - assets/ocr/
-

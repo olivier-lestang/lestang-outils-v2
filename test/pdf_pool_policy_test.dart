@@ -307,4 +307,3 @@ int _pow3(int exponent) {
   }
   return value;
 }
-
