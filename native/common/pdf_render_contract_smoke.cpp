@@ -1,7 +1,8 @@
 /* Cross-platform parity smoke for the portable PDF render contract.
    SPDX-License-Identifier: MIT. */
-#include "pdf_render_contract.h"
+#include "layer_order.h"
 #include "pdf_pool_policy.h"
+#include "pdf_render_contract.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,10 +11,18 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
 
+using lestang::layer_order::BringToFront;
+using lestang::layer_order::IndexOf;
+using lestang::layer_order::LayerMove;
+using lestang::layer_order::Move;
+using lestang::layer_order::MoveBackward;
+using lestang::layer_order::MoveForward;
+using lestang::layer_order::SendToBack;
 using lestang::pdf_render::CopyBgraToPackedTopDown;
 using lestang::pdf_render::CropRectPoints;
 using lestang::pdf_render::IdleSleepDue;
@@ -277,7 +286,7 @@ bool TestPoolPolicyExamples() {
   return ok;
 }
 
-std::uint32_t MixPoolDigest(std::uint32_t hash, int value) {
+std::uint32_t MixPortableDigest(std::uint32_t hash, int value) {
   std::uint32_t remaining = static_cast<std::uint32_t>(value);
   for (int byte = 0; byte < 4; ++byte) {
     hash ^= remaining & 0xffu;
@@ -328,14 +337,14 @@ bool TestPoolPolicyDigest() {
                 }
                 const int result = PickShard(front, pri, has_doc, dead,
                                              pending, able);
-                digest = MixPoolDigest(digest, count);
-                digest = MixPoolDigest(digest, front);
-                digest = MixPoolDigest(digest, pri);
-                digest = MixPoolDigest(digest, has_bits);
-                digest = MixPoolDigest(digest, dead_bits);
-                digest = MixPoolDigest(digest, pending_code);
-                digest = MixPoolDigest(digest, able_code);
-                digest = MixPoolDigest(digest, result);
+                digest = MixPortableDigest(digest, count);
+                digest = MixPortableDigest(digest, front);
+                digest = MixPortableDigest(digest, pri);
+                digest = MixPortableDigest(digest, has_bits);
+                digest = MixPortableDigest(digest, dead_bits);
+                digest = MixPortableDigest(digest, pending_code);
+                digest = MixPortableDigest(digest, able_code);
+                digest = MixPortableDigest(digest, result);
                 ++cases;
               }
             }
@@ -351,6 +360,106 @@ bool TestPoolPolicyDigest() {
              cases == 242256u && digest == 0xaa8f77b5u);
 }
 
+bool TestLayerOrderExamples() {
+  bool ok = true;
+  const std::vector<std::string> empty;
+  ok = Pin("empty layer lists stay empty for every command",
+           Move(empty, "a", LayerMove::kFront).empty() &&
+               Move(empty, "a", LayerMove::kForward).empty() &&
+               Move(empty, "a", LayerMove::kBackward).empty() &&
+               Move(empty, "a", LayerMove::kBack).empty()) &&
+       ok;
+
+  const std::vector<std::string> original{"a", "b", "c"};
+  const std::vector<std::string> snapshot = original;
+  ok = Pin("the four layer commands keep the Dart bottom-to-top order",
+           BringToFront(original, "a") ==
+                   std::vector<std::string>({"b", "c", "a"}) &&
+               SendToBack(original, "c") ==
+                   std::vector<std::string>({"c", "a", "b"}) &&
+               MoveForward(original, "a") ==
+                   std::vector<std::string>({"b", "a", "c"}) &&
+               MoveBackward(original, "c") ==
+                   std::vector<std::string>({"a", "c", "b"})) &&
+       ok;
+  ok = Pin("unknown ids and edges answer unchanged",
+           IndexOf(original, "a") == 0 && IndexOf(original, "z") == -1 &&
+               BringToFront(original, "c") == original &&
+               SendToBack(original, "a") == original &&
+               MoveForward(original, "c") == original &&
+               MoveBackward(original, "a") == original &&
+               Move(original, "z", LayerMove::kFront) == original) &&
+       ok;
+  ok = Pin("layer operations never mutate their input",
+           original == snapshot) &&
+       ok;
+
+  const std::vector<std::string> duplicates{"a", "b", "a"};
+  const std::vector<std::string> duplicates_snapshot = duplicates;
+  ok = Pin("duplicate ids follow the first occurrence and collapse on a move",
+           BringToFront(duplicates, "a") ==
+                   std::vector<std::string>({"b", "a"}) &&
+               MoveForward(duplicates, "a") ==
+                   std::vector<std::string>({"b", "a"}) &&
+               MoveBackward(duplicates, "a") == duplicates &&
+               Move(std::vector<std::string>({"a", "a", "b"}), "a",
+                    LayerMove::kBack) ==
+                   std::vector<std::string>({"a", "a", "b"}) &&
+               MoveForward(std::vector<std::string>({"a", "b", "b"}), "b") ==
+                   std::vector<std::string>({"a", "b"})) &&
+       ok;
+  ok = Pin("duplicate inputs are not mutated either",
+           duplicates == duplicates_snapshot) &&
+       ok;
+  return ok;
+}
+
+bool TestLayerOrderDigest() {
+  const std::vector<std::string> targets{"a", "b", "z"};
+  const LayerMove commands[] = {LayerMove::kFront, LayerMove::kForward,
+                                LayerMove::kBackward, LayerMove::kBack};
+  std::uint32_t digest = 2166136261u;
+  std::size_t cases = 0;
+  for (int count = 0; count <= 4; ++count) {
+    for (int bits = 0; bits < (1 << count); ++bits) {
+      std::vector<std::string> ids;
+      ids.reserve(static_cast<std::size_t>(count));
+      for (int i = 0; i < count; ++i) {
+        ids.push_back((bits & (1 << i)) == 0 ? "a" : "b");
+      }
+      const std::vector<std::string> snapshot = ids;
+      for (int target = 0; target < 3; ++target) {
+        for (int command = 0; command < 4; ++command) {
+          const std::vector<std::string> result =
+              Move(ids, targets[static_cast<std::size_t>(target)],
+                   commands[command]);
+          if (ids != snapshot) {
+            return Pin("the layer digest never mutates its input", false);
+          }
+          digest = MixPortableDigest(digest, count);
+          digest = MixPortableDigest(digest, bits);
+          digest = MixPortableDigest(digest, target);
+          digest = MixPortableDigest(digest, command);
+          digest = MixPortableDigest(
+              digest, static_cast<int>(result.size()));
+          for (const std::string& id : result) {
+            // The exhaustive alphabet is ASCII and every generated id has one
+            // byte, so Dart codeUnitAt(0) and this value are identical.
+            digest = MixPortableDigest(
+                digest, static_cast<int>(static_cast<unsigned char>(id[0])));
+          }
+          ++cases;
+        }
+      }
+    }
+  }
+  std::printf("layer order parity cases=%llu digest=%08x\n",
+              static_cast<unsigned long long>(cases),
+              static_cast<unsigned int>(digest));
+  return Pin("the exhaustive small-layer-order digest matches Dart",
+             cases == 372u && digest == 0xa8e04ee5u);
+}
+
 }  // namespace
 
 int main() {
@@ -361,8 +470,10 @@ int main() {
   const bool bytes = TestByteOrderOrientationAndVersions();
   const bool pool_examples = TestPoolPolicyExamples();
   const bool pool_digest = TestPoolPolicyDigest();
-  const bool ok =
-      descriptors && crops && bytes && pool_examples && pool_digest;
+  const bool layer_examples = TestLayerOrderExamples();
+  const bool layer_digest = TestLayerOrderDigest();
+  const bool ok = descriptors && crops && bytes && pool_examples &&
+                  pool_digest && layer_examples && layer_digest;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
