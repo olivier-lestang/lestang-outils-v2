@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-652.
+    # The ceiling of the living comment is 311-653.
     branches:
       - main
       - pdf-162
@@ -2777,6 +2777,146 @@ jobs:
           git commit -q -m "windows-worker evidence of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-worker
 
+  # Lot 653: the socle of the Godot migration answers the house.
+  # The pinned godot-cpp walks the FetchContent of the root, the
+  # extension builds on the band of Windows and the headless
+  # Godot of the pin ( lot 652 ) answers the service of the
+  # scene. The job walks its own band: the runner of GitHub
+  # never carries the SDK of the pin.
+  godot-socle:
+    needs: [changes]
+    if: needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows]
+    timeout-minutes: 30
+    # lot 538: the tail of a red socle rides the ci-log branch,
+    # the token of the run needs the write
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: The band answers python for the bindings
+        # godot-cpp generates its bindings through python, the
+        # job finds the interpreter of the house or refuses
+        # honestly, it never installs
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== python of the bindings ====='
+          $python = $null
+          $cmd = Get-Command python -ErrorAction SilentlyContinue
+          if ($null -ne $cmd) { $python = $cmd.Source }
+          if ($null -eq $python) {
+            $pinned = 'C:\Users\olivl\AppData\Local\Programs\Python\Python312\python.exe'
+            if (Test-Path -LiteralPath $pinned) { $python = $pinned }
+          }
+          if ($null -eq $python) {
+            Add-Content $log 'no python answered the house'
+            Get-Content $log
+            exit 1
+          }
+          Add-Content $log "python of the bindings: $python"
+          $version = & $python --version 2>&1
+          Add-Content $log "python answers: $version"
+          echo "GODOT_PYTHON=$python" >> $env:GITHUB_ENV
+      - name: Configure the socle of the extension
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== configure of the socle ====='
+          # lot 653: the VS generator dies in the debug-interpreter
+          # probe of FindPython, the socle walks the single-config
+          # Ninja of the vendor doc, debug and release answer two
+          # trees of their own. The plain redirect answers the
+          # truth, a Tee pipeline lies on $LASTEXITCODE under
+          # the powershell of the runner
+          cmake -S . -B build\godot-socle\debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPython3_EXECUTABLE="$env:GODOT_PYTHON" >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "cmake configure of debug answered $ec"
+          if ($ec -ne 0) { Get-Content $log; exit 1 }
+          cmake -S . -B build\godot-socle\release -G Ninja -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$env:GODOT_PYTHON" >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "cmake configure of release answered $ec"
+          if ($ec -ne 0) { Get-Content $log; exit 1 }
+      - name: Build the extension of the socle
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== build of the extension ====='
+          cmake --build build\godot-socle\debug --target lestang_extension >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "cmake build of debug answered $ec"
+          if ($ec -ne 0) { Get-Content $log; exit 1 }
+          cmake --build build\godot-socle\release --target lestang_extension >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "cmake build of release answered $ec"
+          if ($ec -ne 0) { Get-Content $log; exit 1 }
+          Add-Content $log 'the extension of the socle answered both configs'
+      - name: The Godot of the pin answers the scene
+        # lot 652 pinned the SDK on the band, the headless editor
+        # imports the project, walks the check of the socle and
+        # runs the scene of the lot
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== the headless Godot answers ====='
+          $godot = 'C:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe'
+          if (-not (Test-Path -LiteralPath $godot)) {
+            Add-Content $log "the pinned Godot is missing on this agent: $godot"
+            Get-Content $log
+            exit 1
+          }
+          New-Item -ItemType Directory -Force godot\extensions\bin\win64 | Out-Null
+          Get-ChildItem build\godot-socle\debug -Recurse -Filter 'lestang_extension*.dll' |
+            Copy-Item -Destination godot\extensions\bin\win64\
+          Get-ChildItem build\godot-socle\release -Recurse -Filter 'lestang_extension*.dll' |
+            Copy-Item -Destination godot\extensions\bin\win64\
+          $n = (Get-ChildItem godot\extensions\bin\win64 -Filter 'lestang_extension*.dll').Count
+          Add-Content $log "the bin of the extension answers $n dlls"
+          if ($n -lt 2) {
+            Add-Content $log 'the extension did not answer both configs'
+            Get-Content $log
+            exit 1
+          }
+          # lot 653: the first import of a fresh tree crashes at the
+          # close of the session when the extension registers its
+          # class (godotengine/godot#123511), the pass only warms
+          # the caches of the dot godot, the second import answers
+          & $godot --headless --path godot --import >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "the first import answered $ec, the caches are warm"
+          & $godot --headless --path godot --import >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) { Get-Content $log; exit 1 }
+          & $godot --headless --path godot -s res://tests/socle_check.gd >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) { Get-Content $log; exit 1 }
+          & $godot --headless --path godot --quit-after 3 >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) { Get-Content $log; exit 1 }
+          Add-Content $log 'the socle answered the headless Godot of the pin'
+          Get-Content $log
+      - name: Publish the socle evidence on the ci-log branch
+        # lot 538: the tail of a red socle rides the ci-log
+        # branch of its own job, the message carries the id of the run
+        if: always()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path godot-socle.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "godot-socle-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Copy-Item godot-socle.txt (Join-Path $d "ci-full-godot-socle.txt")
+          Get-Content godot-socle.txt -Tail 160 |
+            Set-Content (Join-Path $d "ci-tail-godot-socle.txt")
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add .
+          git commit -q -m "godot-socle evidence of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-godot-socle
+
   # lot 410: the half _WIN32 was COMPILED by mingw on Linux and RUN by
   # nobody. This job builds the same core with MSVC, the compiler the
   # runner of Windows really uses, with /W4 /WX ( the warnings mingw never
@@ -3483,6 +3623,8 @@ jobs:
               - 'tools/ci/**'
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
+              - 'godot/**'
+              - 'CMakeLists.txt'
 
   # lot 531: the macOS target answers the CI before its lot: the
   # build of the main of the lot 527 was proven green on the

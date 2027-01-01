@@ -31,3 +31,8 @@ linux/flutter/generated_plugins.cmake
 macos/Flutter/GeneratedPluginRegistrant.swift
 
 onnxruntime.dll
+
+# Godot ( lot 653: the generated cache of the editor and the
+# built extensions never walk the repository )
+godot/.godot/
+godot/extensions/bin/

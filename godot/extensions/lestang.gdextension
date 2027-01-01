@@ -1,0 +1,14 @@
+; Lot 653: the descriptor of the socle. The entry symbol answers
+; register_types.cpp, the compatibility walks the pin of the house
+; ( 4.7 ) and the libraries of Windows live beside the scene in
+; extensions/bin ( gitignored, the job of the lot builds them on
+; the band ).
+[configuration]
+
+entry_symbol = "lestang_extension_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+
+windows.debug.x86_64 = "res://extensions/bin/win64/lestang_extension.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://extensions/bin/win64/lestang_extension.windows.template_release.x86_64.dll"
