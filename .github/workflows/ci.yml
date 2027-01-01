@@ -1622,6 +1622,13 @@ jobs:
           # Reuse the image when the toolchain is already present and
           # bound each package manager attempt instead of changing the
           # job timeout or the runner routing.
+          # lot 650: the run of the squash of the 649 died here with
+          # an empty evidence ( the mirror walked into the bound of
+          # the two attempts and native.txt answered nothing ): the
+          # attempts and the tails of apt ride native.txt now, the
+          # third attempt walks behind the two bounds of the lot 578,
+          # and the IPv4 rule walks the downloads away from the
+          # stalled route of the mirror.
           if command -v x86_64-w64-mingw32-g++ >/dev/null 2>&1 && \
              command -v i686-w64-mingw32-g++ >/dev/null 2>&1 && \
              command -v ccache >/dev/null 2>&1; then
@@ -1629,21 +1636,26 @@ jobs:
             exit 0
           fi
           rc=1
-          for attempt in 1 2; do
-            timeout 180 sudo apt-get \
-              -o Acquire::Retries=1 \
-              -o Acquire::http::Timeout=15 \
-              -o Acquire::https::Timeout=15 \
-              -o DPkg::Lock::Timeout=30 \
-              update && \
-            timeout 300 sudo apt-get \
-              -o DPkg::Lock::Timeout=30 \
-              install -y --no-install-recommends \
-              g++-mingw-w64-x86-64 \
-              g++-mingw-w64-i686 zlib1g-dev ccache && rc=0 || rc=$?
+          for attempt in 1 2 3; do
+            {
+              echo "===== apt attempt $attempt ( update )"
+              timeout 180 sudo apt-get \
+                -o Acquire::Retries=2 \
+                -o Acquire::ForceIPv4=true \
+                -o Acquire::http::Timeout=15 \
+                -o Acquire::https::Timeout=15 \
+                -o DPkg::Lock::Timeout=30 \
+                update
+              echo "===== apt attempt $attempt ( install )"
+              timeout 300 sudo apt-get \
+                -o DPkg::Lock::Timeout=30 \
+                install -y --no-install-recommends \
+                g++-mingw-w64-x86-64 \
+                g++-mingw-w64-i686 zlib1g-dev ccache
+            } >> native.txt 2>&1 && rc=0 || rc=$?
             if [ "$rc" -eq 0 ]; then break; fi
-            echo "apt attempt $attempt failed with $rc"
-            sleep 10
+            echo "apt attempt $attempt failed with $rc" >> native.txt
+            sleep 15
           done
           exit "$rc"
       # lot 532: the compiles of the cross job ride ccache like
@@ -2285,6 +2297,22 @@ jobs:
           Add-Content $env:GITHUB_PATH $nugetDir
         timeout-minutes: 3
       - uses: ilammy/msvc-dev-cmd@v1
+      # lot 650: the app build of the squash of the 649 walked twelve
+      # minutes on the ephemeral runner, the vendored codecs answered
+      # most of it and nothing kept the objects of the CMake tree
+      # between two runs of the band. The tree rides the actions cache
+      # now: a hit answers the incremental walk of the build, a miss
+      # compiles and stores, the key answers the sources of the app,
+      # of the cores and of the vendored codecs alone, and the house
+      # never walks the step ( its machines keep their work tree ).
+      - name: Restore the CMake tree of the app
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: build/windows/x64
+          key: windows-build-tree-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows/**', 'native/**', 'pubspec.lock') }}
+          restore-keys: windows-build-tree-${{ runner.os }}-${{ runner.arch }}-
       - name: Build the Windows app in debug
         # lot 538: the tee of cmd answers the console and the tail
         # at once, a red pub get never dies in silence ( the tee of

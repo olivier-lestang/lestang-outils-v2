@@ -664,11 +664,11 @@ void main() {
       final floor = File('tools/ci/provision-linux-house.sh').readAsStringSync();
 
       test('the provisioning walks to the GitHub runners only', () {
-        /* seventeen step gates now: eleven cache fallbacks of the
-           lot 552, four walk the apt of the band, two silence the
-           Defender of the ephemeral Windows ( the lot 540 walks
-           them ), the house never runs them */
-        expect('if: runner.environment == \'github-hosted\''.allMatches(ci).length, 18);
+        /* nineteen step gates now: twelve cache fallbacks of the
+           lots 552 and 650, four walk the apt of the band, three
+           silence the Defender of the ephemeral Windows ( the lot
+           540 walks them ), the house never runs them */
+        expect('if: runner.environment == \'github-hosted\''.allMatches(ci).length, 19);
         /* the combined step of the suite: the MacBook answers its
            brew, the GitHub runners answer apt, the house walks its
            own floor */
@@ -1036,7 +1036,7 @@ void main() {
             '        uses: actions/cache@v5\n        continue-on-error: true\n'
                 .allMatches(ci)
                 .length,
-            11);
+            12);
       });
 
       test('the native Linux failure tail captures the runner', () {
@@ -1515,13 +1515,13 @@ void main() {
             "        if: runner.environment == 'github-hosted'\n"
                 .allMatches(ci)
                 .length,
-            11);
+            12);
       });
 
       test('every cache key separates the OS and the architecture', () {
         expect(
             r'${{ runner.os }}-${{ runner.arch }}-'.allMatches(ci).length,
-            22);
+            24);
         expect(
             r"key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}"
                 .allMatches(ci)
@@ -6730,7 +6730,10 @@ void main() {
        compile. The longest job of the windows band enters the
        queue first, the short jobs of the MSVC halves walk behind,
        and the file order keeps the longest jobs first on every
-       platform of the band. The ceiling pin walks to 311-650. */
+       platform of the band. The apt of the cross compiler walks
+       its third attempt with its tail on the evidence, the CMake
+       tree of the app rides the actions cache of the ephemeral
+       band. The ceiling pin walks to 311-650. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final workerJob =
@@ -6775,6 +6778,27 @@ void main() {
     test('the lot ceiling and the version walk', () {
       expect(ci, contains('311-650'));
       expect(pubspec, contains('1.7.27+331'));
+    });
+
+    test('the apt of the cross compiler walks its attempts on the evidence', () {
+      final mingwJob =
+          ci.split('  native-mingw:')[1].split('  windows-build:')[0];
+      expect(mingwJob, contains('for attempt in 1 2 3; do'));
+      expect(mingwJob, contains('-o Acquire::ForceIPv4=true'));
+      expect(mingwJob, contains(r'} >> native.txt 2>&1 && rc=0 || rc=$?'));
+      expect(mingwJob,
+          contains(r'echo "apt attempt $attempt failed with $rc" >> native.txt'));
+    });
+
+    test('the CMake tree of the app rides the cache of the ephemeral band', () {
+      expect(appJob, contains('- name: Restore the CMake tree of the app'));
+      expect(appJob, contains('path: build/windows/x64'));
+      expect(
+          appJob,
+          contains(
+              r"key: windows-build-tree-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows/**', 'native/**', 'pubspec.lock') }}"));
+      expect(appJob,
+          contains(r'restore-keys: windows-build-tree-${{ runner.os }}-${{ runner.arch }}-'));
     });
   });
 }
