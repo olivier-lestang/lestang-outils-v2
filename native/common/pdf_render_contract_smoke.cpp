@@ -1,10 +1,13 @@
 /* Cross-platform parity smoke for the portable PDF render contract.
    SPDX-License-Identifier: MIT. */
 #include "pdf_render_contract.h"
+#include "pdf_pool_policy.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -13,10 +16,15 @@ namespace {
 
 using lestang::pdf_render::CopyBgraToPackedTopDown;
 using lestang::pdf_render::CropRectPoints;
+using lestang::pdf_render::IdleSleepDue;
 using lestang::pdf_render::MakeCropMatrix;
 using lestang::pdf_render::MakeTileDescriptor;
 using lestang::pdf_render::PageSizePoints;
+using lestang::pdf_render::PickShard;
 using lestang::pdf_render::PixelCrop;
+using lestang::pdf_render::PoolSizeFor;
+using lestang::pdf_render::PrefetchNeighbours;
+using lestang::pdf_render::QueueIndexFor;
 using lestang::pdf_render::RenderError;
 using lestang::pdf_render::TileDescriptor;
 using lestang::pdf_render::ValidateTileBuffer;
@@ -171,6 +179,178 @@ bool TestByteOrderOrientationAndVersions() {
   return ok;
 }
 
+bool TestPoolPolicyExamples() {
+  const std::vector<bool> able_all{true, true, true};
+  const std::vector<bool> able_two{true, true};
+
+  bool ok = Pin("pool size follows the core count",
+                PoolSizeFor(-3) == 2 && PoolSizeFor(0) == 2 &&
+                    PoolSizeFor(1) == 2 && PoolSizeFor(3) == 2 &&
+                    PoolSizeFor(4) == 3 && PoolSizeFor(16) == 3);
+  ok = Pin("the stage and its neighbour walk the front",
+           PickShard(0, 0, {true, true, true}, {false, false, false},
+                     {4, 0, 0}) == 0 &&
+               PickShard(0, 1, {true, true, true}, {false, false, false},
+                         {2, 0, 0}) == 0) &&
+       ok;
+  ok = Pin("the rail walks the calmest holder and behind on a tie",
+           PickShard(0, 2, {true, true, true}, {false, false, false},
+                     {5, 1, 3}) == 1 &&
+               PickShard(0, 2, {true, true, true}, {false, false, false},
+                         {0, 0, 0}) == 1) &&
+       ok;
+  ok = Pin("dead shards and shards without the document never serve",
+           PickShard(0, 2, {true, true, true}, {false, true, true},
+                     {0, 0, 0}) == 0 &&
+               PickShard(0, 2, {true, false, true}, {true, false, false},
+                         {0, 0, 2}) == 2 &&
+               PickShard(0, 0, {true, true}, {true, true}, {0, 0}) == -1) &&
+       ok;
+  ok = Pin("one document walks on one holder before a colder shard",
+           PickShard(0, 2, {true, false, false}, {false, false, false},
+                     {6, 0, 2}, &able_all) == 0 &&
+               PickShard(0, 2, {false, true, false}, {false, false, false},
+                         {0, 4, 0}, &able_all) == 1 &&
+               PickShard(0, 0, {false, true, false}, {false, false, false},
+                         {0, 0, 0}, &able_all) == 1) &&
+       ok;
+  ok = Pin("a cold pool opens on the front or an able shard behind",
+           PickShard(0, 2, {false, false, false}, {false, false, false},
+                     {0, 0, 0}, &able_all) == 0 &&
+               PickShard(0, 2, {false, false, false}, {false, false, false},
+                         {0, 3, 1}, &able_all) == 0 &&
+               PickShard(0, 2, {false, false, false}, {false, false, false},
+                         {0, 3, 1},
+                         nullptr) == -1) &&
+       ok;
+  const std::vector<bool> able_front_refused{false, true, true};
+  ok = Pin("a front that cannot open leaves the copy behind",
+           PickShard(0, 2, {false, false, false}, {false, false, false},
+                     {0, 3, 1}, &able_front_refused) == 2 &&
+               PickShard(0, 2, {true, false, false}, {false, false, false},
+                         {6, 0, 2}) == 0 &&
+               PickShard(0, 2, {true, false}, {false, true}, {0, 0},
+                         &able_two) == 0) &&
+       ok;
+  ok = Pin("a dead holder leaves the copy to a live able shard",
+           PickShard(0, 2, {true, false}, {true, false}, {0, 0},
+                     &able_two) == 1) &&
+       ok;
+
+  const std::vector<bool> able_short{false};
+  ok = Pin("ragged lists walk only their shared prefix",
+           PickShard(0, 2, {false, false, true}, {false, false},
+                     {0, 0, 0}, &able_all) == 0 &&
+               PickShard(0, 2, {false, false}, {false, false}, {0, 0},
+                         &able_short) == -1 &&
+               PickShard(-1, 2, {false, false}, {false, false}, {2, 1},
+                         &able_two) == 1) &&
+       ok;
+
+  ok = Pin("prefetch walks next then previous within the Dart bounds",
+           PrefetchNeighbours(1, 1).empty() &&
+               PrefetchNeighbours(0, 5).empty() &&
+               PrefetchNeighbours(1, 5) == std::vector<int>{2} &&
+               PrefetchNeighbours(5, 5) == std::vector<int>{4} &&
+               PrefetchNeighbours(2, 5) == std::vector<int>{3, 1} &&
+               PrefetchNeighbours(6, 5) == std::vector<int>{5} &&
+               PrefetchNeighbours(7, 5) == std::vector<int>{6}) &&
+       ok;
+  ok = Pin("the tile queue keeps priority and arrival order",
+           QueueIndexFor({}, 0) == 0u && QueueIndexFor({2, 2}, 0) == 0u &&
+               QueueIndexFor({0, 1}, 2) == 2u &&
+               QueueIndexFor({0, 2}, 1) == 1u &&
+               QueueIndexFor({1, 1, 1}, 1) == 3u) &&
+       ok;
+
+  using Clock = std::chrono::steady_clock;
+  const Clock::time_point now{};
+  const Clock::time_point six_minutes_ago = now - std::chrono::minutes(6);
+  ok = Pin("idle sleep walks after the timeout alone",
+           !IdleSleepDue(true, six_minutes_ago, now) &&
+               !IdleSleepDue(false, now, now) &&
+               IdleSleepDue(false, six_minutes_ago, now) &&
+               !IdleSleepDue(false, six_minutes_ago, now,
+                             std::chrono::minutes(10)) &&
+               IdleSleepDue(false, now - std::chrono::minutes(5), now)) &&
+       ok;
+  return ok;
+}
+
+std::uint32_t MixPoolDigest(std::uint32_t hash, int value) {
+  std::uint32_t remaining = static_cast<std::uint32_t>(value);
+  for (int byte = 0; byte < 4; ++byte) {
+    hash ^= remaining & 0xffu;
+    hash *= 16777619u;
+    remaining >>= 8;
+  }
+  return hash;
+}
+
+bool TestPoolPolicyDigest() {
+  const auto bits = [](int value, int count) {
+    std::vector<bool> out;
+    out.reserve(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+      out.push_back((value & (1 << i)) != 0);
+    }
+    return out;
+  };
+
+  std::uint32_t digest = 2166136261u;
+  std::size_t cases = 0;
+  for (int count = 0; count <= 3; ++count) {
+    const int bit_patterns = 1 << count;
+    int pending_patterns = 1;
+    for (int i = 0; i < count; ++i) pending_patterns *= 3;
+    for (int front = -1; front <= count; ++front) {
+      for (int pri = 0; pri <= 2; ++pri) {
+        for (int has_bits = 0; has_bits < bit_patterns; ++has_bits) {
+          const std::vector<bool> has_doc = bits(has_bits, count);
+          for (int dead_bits = 0; dead_bits < bit_patterns; ++dead_bits) {
+            const std::vector<bool> dead = bits(dead_bits, count);
+            for (int pending_code = 0; pending_code < pending_patterns;
+                 ++pending_code) {
+              int remaining_code = pending_code;
+              std::vector<int> pending;
+              pending.reserve(static_cast<std::size_t>(count));
+              for (int i = 0; i < count; ++i) {
+                pending.push_back(remaining_code % 3);
+                remaining_code /= 3;
+              }
+              for (int able_code = -1; able_code < bit_patterns;
+                   ++able_code) {
+                std::vector<bool> able_storage;
+                const std::vector<bool>* able = nullptr;
+                if (able_code >= 0) {
+                  able_storage = bits(able_code, count);
+                  able = &able_storage;
+                }
+                const int result = PickShard(front, pri, has_doc, dead,
+                                             pending, able);
+                digest = MixPoolDigest(digest, count);
+                digest = MixPoolDigest(digest, front);
+                digest = MixPoolDigest(digest, pri);
+                digest = MixPoolDigest(digest, has_bits);
+                digest = MixPoolDigest(digest, dead_bits);
+                digest = MixPoolDigest(digest, pending_code);
+                digest = MixPoolDigest(digest, able_code);
+                digest = MixPoolDigest(digest, result);
+                ++cases;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  std::printf("pool parity cases=%llu digest=%08x\n",
+              static_cast<unsigned long long>(cases),
+              static_cast<unsigned int>(digest));
+  return Pin("the exhaustive small-pool digest matches Dart",
+             cases == 242256u && digest == 0xaa8f77b5u);
+}
+
 }  // namespace
 
 int main() {
@@ -179,7 +359,11 @@ int main() {
   const bool descriptors = TestDescriptorAndBuffer();
   const bool crops = TestFractionalCropsAndScale();
   const bool bytes = TestByteOrderOrientationAndVersions();
-  const bool ok = descriptors && crops && bytes;
+  const bool pool_examples = TestPoolPolicyExamples();
+  const bool pool_digest = TestPoolPolicyDigest();
+  const bool ok =
+      descriptors && crops && bytes && pool_examples && pool_digest;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
+
