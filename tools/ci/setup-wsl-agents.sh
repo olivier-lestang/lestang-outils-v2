@@ -42,9 +42,9 @@
 set -euo pipefail
 
 AGENT_COUNT=6
-URL="https://github.com/olivier-lestang/lestang-outils"
+URL="https://github.com/olivier-lestang/lestang-outils-v2"
 TARBALL="$HOME/actions-runner-1/actions-runner-linux-x64-2.338.2.tar.gz"
-UNIT_PREFIX="actions.runner.olivier-lestang-lestang-outils.9800X3D-WSL-"
+UNIT_PREFIX="actions.runner.olivier-lestang-lestang-outils-v2.9800X3D-WSL-"
 TOKEN="${1:-}"
 changed=0
 

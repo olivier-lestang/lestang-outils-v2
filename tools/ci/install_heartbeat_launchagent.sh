@@ -4,14 +4,14 @@
 # to tools/ci/com.lestang.heartbeat.plist and the installer is
 # idempotent, so migrating the clock to another Mac is a clone plus
 # this one command. The plist runs the script of the clone at
-# ~/lestang-outils: the guard fails loudly before touching launchd
+# ~/lestang-outils-v2: the guard fails loudly before touching launchd
 # when the clone lives elsewhere.
 # Usage: bash tools/ci/install_heartbeat_launchagent.sh
 set -euo pipefail
 
-script="$HOME/lestang-outils/tools/ci/heartbeat_house.sh"
+script="$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"
 if [ ! -f "$script" ]; then
-  echo "the versioned plist expects the clone at ~/lestang-outils" >&2
+  echo "the versioned plist expects the clone at ~/lestang-outils-v2" >&2
   exit 1
 fi
 
