@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-650.
+    # The ceiling of the living comment is 311-651.
     branches:
       - main
       - pdf-162
@@ -2642,10 +2642,14 @@ jobs:
   # filter only, it answers the GitHub-hosted band so the proof
   # holds even when the house sleeps, and its log rides the
   # ci-log branch of its own job.
+# lot 651: the self-test joins the windows band of the probe,
+# the heartbeat walks it to the PC of the house, the stale
+# heartbeat answers the GitHub fallback, and the antivirus
+# stays silent only on the ephemeral runner.
   windows-worker:
-    needs: [changes]
+    needs: [changes, runners]
     if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: windows-latest
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
     # the lean job answers in a few minutes on the cold runner,
     # it cancels itself at fifteen instead of hanging
     timeout-minutes: 15
@@ -2659,6 +2663,7 @@ jobs:
       # ephemeral runner of the self-test, the CMake of the
       # worker writes thousands of files
       - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
         shell: powershell
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       - uses: ilammy/msvc-dev-cmd@v1
