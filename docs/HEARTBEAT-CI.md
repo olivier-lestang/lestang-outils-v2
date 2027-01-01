@@ -67,7 +67,7 @@ between two ticks answers whether the machine slept.
 The LaunchAgent lives in the repository:
 `tools/ci/com.lestang.heartbeat.plist` ( `StartInterval 300`,
 `RunAtLoad`, logs in `/tmp/lestang-heartbeat.log` and `.err`,
-the script of the clone at `~/lestang-outils` ). To install or
+the script of the clone at `~/lestang-outils-v2` ). To install or
 reinstall it, from the clone on `main`:
 
 ```bash
@@ -77,7 +77,7 @@ bash tools/ci/install_heartbeat_launchagent.sh
 The installer is idempotent: it lints the plist, copies it to
 `~/Library/LaunchAgents`, bootouts the previous agent if any, then
 bootstraps the new one, which fires a tick at once ( `RunAtLoad` ).
-The plist expects the clone at `~/lestang-outils`: the installer
+The plist expects the clone at `~/lestang-outils-v2`: the installer
 fails loudly before touching launchd when the script is not
 there. Migrating the clock to another Mac is therefore a clone,
 a `gh auth login`, and the installer command.

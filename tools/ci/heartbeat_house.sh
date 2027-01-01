@@ -13,7 +13,7 @@
 # The GitHub CLI must answer gh auth token.
 set -euo pipefail
 
-repository='olivier-lestang/lestang-outils'
+repository='olivier-lestang/lestang-outils-v2'
 
 boot_epoch="$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/.*sec = \([0-9]\{1,\}\).*/\1/p' || true)"
 if [ -n "$boot_epoch" ] && boot_utc="$(date -u -r "$boot_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"; then

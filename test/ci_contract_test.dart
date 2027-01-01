@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (85 pins of 311-646).
+   the living comment walks here too (86 pins of 311-648).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -192,7 +192,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it again, the lot 534 moves it once
         // more
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -280,7 +280,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it the same way, the lot 534 moves it
         // again
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -360,7 +360,7 @@ void main() {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it,
            the lot 534 moves it the same way */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -467,7 +467,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -554,7 +554,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -630,7 +630,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
 
       test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
@@ -685,7 +685,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -751,7 +751,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -811,7 +811,7 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -838,7 +838,7 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -1013,7 +1013,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-542')));
       });
 
@@ -1050,7 +1050,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-543')));
       });
 
@@ -1094,7 +1094,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-544')));
       });
 
@@ -1181,7 +1181,7 @@ void main() {
       test('the branch and ceiling of the lot answer on every push', () {
         final ci = File('.github/workflows/ci.yml').readAsStringSync();
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-545')));
       });
 
@@ -1221,7 +1221,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-546')));
       });
 
@@ -1304,7 +1304,7 @@ void main() {
         expect(
             hb,
             contains(
-                "github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch'"));
+                "github.repository == 'olivier-lestang/lestang-outils-v2' && github.event_name == 'workflow_dispatch'"));
       });
 
       test('the probe reads the four canonical branches', () {
@@ -1399,7 +1399,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-547')));
       });
   });
@@ -1464,7 +1464,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-548')));
       });
   });
@@ -1491,7 +1491,7 @@ void main() {
 
       test('the separate pub cache and the lot branch stay pinned', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
       });
   });
@@ -1588,7 +1588,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -1620,7 +1620,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -1672,7 +1672,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
       });
   });
 
@@ -1746,7 +1746,7 @@ void main() {
       test('branch patterns and the lot ceiling answer on every push', () {
         expect(ci, contains("'lot-*'"));
         expect(ci, contains("'lots-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1786,7 +1786,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1826,7 +1826,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1864,7 +1864,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1902,7 +1902,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1938,7 +1938,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1971,7 +1971,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2002,7 +2002,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2036,7 +2036,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2060,7 +2060,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2091,7 +2091,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2125,7 +2125,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2151,7 +2151,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2180,7 +2180,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2204,7 +2204,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2242,7 +2242,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2327,7 +2327,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-572')));
       });
   });
@@ -2401,7 +2401,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-573')));
       });
   });
@@ -2462,7 +2462,7 @@ void main() {
         expect(
             plist,
             contains(
-                r'exec bash "$HOME/lestang-outils/tools/ci/heartbeat_house.sh"'));
+                r'exec bash "$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"'));
         expect(plist, contains('/tmp/lestang-heartbeat.log'));
       });
 
@@ -2487,7 +2487,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-574')));
       });
   });
@@ -2555,7 +2555,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-575')));
       });
   });
@@ -2628,7 +2628,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-576')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2730,7 +2730,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2757,7 +2757,7 @@ void main() {
         expect(setup, contains('AGENT_COUNT=6'));
         expect(setup, isNot(contains('AGENT_COUNT=8')));
         expect(setup,
-            contains('actions.runner.olivier-lestang-lestang-outils.9800X3D-WSL-'));
+            contains('actions.runner.olivier-lestang-lestang-outils-v2.9800X3D-WSL-'));
         expect(setup, contains('9800X3D-WSL-'));
         expect(setup, contains('memory=20GB'));
         expect(setup, contains('swap=8GB'));
@@ -2797,7 +2797,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2864,7 +2864,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-582')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2931,7 +2931,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-583')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2986,7 +2986,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-584')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3039,7 +3039,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-585')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3087,7 +3087,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-586')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3123,7 +3123,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ciYml, contains('311-646'));
+      expect(ciYml, contains('311-648'));
       expect(ciYml, isNot(contains('311-587')));
       expect(ciYml.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3159,7 +3159,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-588')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3181,7 +3181,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-590')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3213,7 +3213,7 @@ void main() {
     });
 
     test('the lot ceiling walks to 311-609', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-591')));
     });
   });
@@ -3254,7 +3254,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-592')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3325,7 +3325,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-593')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3384,7 +3384,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-594')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3440,7 +3440,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-595')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3529,7 +3529,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-596')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3612,7 +3612,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-597')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3694,7 +3694,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-598')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3858,7 +3858,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-600')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -3935,7 +3935,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-601')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4016,7 +4016,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4080,7 +4080,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4172,7 +4172,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4235,7 +4235,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-605')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4338,7 +4338,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-606')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4389,7 +4389,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-607')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4527,7 +4527,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-646'));
+        expect(ci, contains('311-648'));
         expect(ci, isNot(contains('311-608')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4598,7 +4598,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-609')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4668,11 +4668,11 @@ void main() {
       expect(sandboxReadme, contains(
           'les workers image, OCR et reseau le gardent'));
       expect(script, contains('XPC_CHANNEL_PAGES_OK'));
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4735,11 +4735,11 @@ void main() {
     test('the docs record the retirement', () {
       expect(adr, contains('Lot 612'));
       expect(adr, contains('The Dart cryptography twins leave the repository'));
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4786,10 +4786,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -4826,10 +4826,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -4856,11 +4856,11 @@ void main() {
       expect(adr, contains('## Lot 616: the wall doubles for the 8K screens'));
       expect(adr, contains('the wall of 16384 pixels per side stays'));
       expect(ask, contains('the wall doubles for the 8K screens ( lot 616 )'));
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4899,10 +4899,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -4922,10 +4922,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -4957,9 +4957,9 @@ void main() {
       expect(script, contains('vcvars64.bat'));
       expect(script, contains('cl /nologo /O1 /LD'));
       expect(script, contains('/Fe:build\\libpdfc.dll'));
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5000,10 +5000,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
+      expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5019,10 +5019,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5038,10 +5038,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5074,10 +5074,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5104,10 +5104,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5123,10 +5123,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -5192,10 +5192,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-646'));
-      expect(ci, isNot(contains('311-645')));
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+328'));
+      expect(pubspec, contains('1.7.27+329'));
     });
   });
 
@@ -6581,6 +6581,76 @@ void main() {
     });
   });
 
+
+  group('Lot 648 CI pins the runner migration to lestang-outils-v2', () {
+    /* Lot 648: the self-hosted band of the house walks to the
+       repository lestang-outils-v2. The heartbeat conditions, the
+       house clock, the WSL installer, the launchd plist, its
+       installer and the heartbeat doc all answer the new
+       repository and the clone ~/lestang-outils-v2; the agent
+       names walk the convention of the band ( 9800X3D-WSL-1..6,
+       9800X3D-WIN-1..3, MacBook-MACOS-1 ) and the runner caches
+       keep their names so the agents walk warm. The ceiling pin
+       walks to 311-648. */
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
+    final house = File('tools/ci/heartbeat_house.sh').readAsStringSync();
+    final setup = File('tools/ci/setup-wsl-agents.sh').readAsStringSync();
+    final plist = File('tools/ci/com.lestang.heartbeat.plist').readAsStringSync();
+    final installer =
+        File('tools/ci/install_heartbeat_launchagent.sh').readAsStringSync();
+    final heartbeatDoc = File('docs/HEARTBEAT-CI.md').readAsStringSync();
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+
+    test('the heartbeat answers the new repository', () {
+      expect(
+          hb,
+          contains(
+              "github.repository == 'olivier-lestang/lestang-outils-v2'"));
+      expect(
+          hb,
+          isNot(contains(
+              "github.repository == 'olivier-lestang/lestang-outils'")));
+      expect(
+          house,
+          contains(
+              "repository='olivier-lestang/lestang-outils-v2'"));
+    });
+
+    test('the WSL installer walks the new repository and unit prefix', () {
+      expect(
+          setup,
+          contains(
+              'URL="https://github.com/olivier-lestang/lestang-outils-v2"'));
+      expect(
+          setup,
+          contains(
+              'actions.runner.olivier-lestang-lestang-outils-v2.9800X3D-WSL-'));
+      expect(setup, contains('AGENT_COUNT=6'));
+    });
+
+    test('the launchd clock walks the v2 clone', () {
+      expect(
+          plist,
+          contains(
+              r'exec bash "$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"'));
+      expect(
+          installer,
+          contains(
+              'script="$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"'));
+      expect(
+          installer,
+          contains(
+              'the versioned plist expects the clone at ~/lestang-outils-v2'));
+      expect(heartbeatDoc, contains('~/lestang-outils-v2'));
+    });
+
+    test('the lot ceiling and the version walk', () {
+      expect(ci, contains('311-648'));
+      expect(ci, isNot(contains('311-646')));
+      expect(pubspec, contains('1.7.27+329'));
+    });
+  });
 }
 
 
