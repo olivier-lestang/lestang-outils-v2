@@ -1198,7 +1198,7 @@ void main() {
     test('CI validates the XPC bundle on macOS', () {
       expect(ci, contains('311-651'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
-      expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+      expect(ci.split('    needs: [changes, runners]').length - 1, 10);
     });
   });
 
