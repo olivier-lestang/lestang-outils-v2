@@ -2839,6 +2839,14 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # lot 648: the young repository v2 answers its pull requests
+    # with a restricted default token, the filter of the changes
+    # job reads the files of the PR through the API and the read
+    # was refused ( Resource not accessible by integration ), the
+    # job asks its scopes by itself now
+    permissions:
+      contents: read
+      pull-requests: read
     # lot 547: workflow_dispatch has no before/after payload for the
     # path filter. Skip that filter on manual runs and force every
     # filtered band so a relaunch never skips macOS or Windows.

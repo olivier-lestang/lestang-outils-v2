@@ -6637,7 +6637,7 @@ void main() {
       expect(
           installer,
           contains(
-              'script="$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"'));
+              r'script="$HOME/lestang-outils-v2/tools/ci/heartbeat_house.sh"'));
       expect(
           installer,
           contains(
@@ -6649,6 +6649,14 @@ void main() {
       expect(ci, contains('311-648'));
       expect(ci, isNot(contains('311-646')));
       expect(pubspec, contains('1.7.27+329'));
+    });
+
+    test('the changes job asks the scopes of its pull request read', () {
+      expect(
+          ci,
+          contains(
+              'lot 648: the young repository v2 answers its pull requests'));
+      expect(ci, contains('      pull-requests: read'));
     });
   });
 }
