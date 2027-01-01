@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-649.
+    # The ceiling of the living comment is 311-650.
     branches:
       - main
       - pdf-162
@@ -2196,6 +2196,554 @@ jobs:
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-native-mingw
 
+  # lot 538: the Windows app answers the CI at last: the suite
+  # walks under Linux and macOS, the native halves compile the
+  # kernels, nobody ever built the whole app of windows/. The
+  # debug build proves the Dart tree, the plugins and the CMake
+  # of the lot 529 on a real Windows kernel, the same walk the
+  # macOS band answers for its half. The action of Flutter reads
+  # its manifest with jq: the GitHub runners answer it
+  # preinstalled, the house of Windows answers jq on the PATH
+  # of its service or the job dies at the guard ( the same
+  # floor the band of WSL answered in the lot 537 ), the first
+  # run of the house downloads the SDK of Flutter in the cache
+  # of the runner, the walk answers once
+  windows-build:
+    needs: [changes, runners]
+    if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 536: the PC of the house answers this band behind the
+    # heartbeat probe, the GitHub runners walk the fallback
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
+    # the cold GitHub runner answers in a quarter of an hour (
+    # the SDK and the CMake walk the first run ), the job
+    # cancels itself at fortyfive instead of hanging
+    timeout-minutes: 45
+    # lot 538: the tail of a red build rides the ci-log
+    # branch, the token of the run needs the write
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # lot 552: the self-hosted PC keeps a persistent pub cache named
+      # after the runner; the GitHub-hosted fallback uses runner.temp
+      # and an actions cache keyed by OS, architecture and lockfile.
+      - name: Isolate the pub cache
+        shell: powershell
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -eq 'self-hosted') {
+            $pubCache = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)
+            echo "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
+          } else {
+            echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
+          }
+        timeout-minutes: 3
+      - name: Cache the pub cache
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
+        timeout-minutes: 3
+      # lot 540: the same silence of the antivirus walks the
+      # ephemeral runner of the build, the CMake of the app and
+      # the plugins write thousands of files, the scan of the
+      # Defender taxes every one of them
+      - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      # lot 556: the self-hosted PC reuses its local SDK;
+      # GitHub-hosted shares the OS/arch cache key.
+      - uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
+          # the separate pub-cache step above owns the dependencies
+          pub-cache: false
+      - name: Provide the pinned NuGet CLI when the runner lacks it
+        # flutter_tts needs NuGet; keep this bootstrap portable and pinned.
+        shell: powershell
+        run: |
+          if (Get-Command nuget.exe -ErrorAction SilentlyContinue) { exit 0 }
+          $ProgressPreference = 'SilentlyContinue'
+          $nugetDir = Join-Path $env:RUNNER_TEMP 'lestang-nuget-8.0.1'
+          $nugetExe = Join-Path $nugetDir 'nuget.exe'
+          New-Item -ItemType Directory -Force -Path $nugetDir | Out-Null
+          Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v8.0.1/nuget.exe' -OutFile $nugetExe
+          $actualHash = (Get-FileHash -Algorithm SHA256 $nugetExe).Hash
+          if ($actualHash -ne '9D5477E6945035F9200391F20E42446590F8EAB173A0FEF5DD34C00E6F2E67B7') {
+            throw "NuGet SHA-256 mismatch: $actualHash"
+          }
+          & $nugetExe help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet executable validation failed' }
+          Add-Content $env:GITHUB_PATH $nugetDir
+        timeout-minutes: 3
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build the Windows app in debug
+        # lot 538: the tee of cmd answers the console and the tail
+        # at once, a red pub get never dies in silence ( the tee of
+        # PowerShell lost the last words of the run 50837884352,
+        # the shell of the native halves never loses a byte ), the
+        # doctor walks first: the toolchain of the machine answers
+        # the tail even when the build dies without a word
+        shell: cmd
+        run: |
+          rem Flutter resolves to flutter.bat. CALL is required inside this
+          rem generated cmd script, otherwise the first batch transfers control
+          rem and the following pub get and build lines never execute.
+          call flutter doctor -v >> windows-build.txt 2>&1
+          call flutter pub get --offline >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            call flutter pub get >> windows-build.txt 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Capture the direct Windows INSTALL error
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'windows-build.txt'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -property installationPath
+          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
+          Push-Location (Join-Path $root 'build\windows\x64')
+          try {
+            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
+          } finally {
+            Pop-Location
+          }
+          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
+          "direct install exit=$($process.ExitCode)" | Add-Content $log
+          Get-Content $stdout | Add-Content $log
+          Get-Content $stderr | Add-Content $log
+          Get-Content $log
+      - name: Prove the bundled PDFium default render
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'pdf-render-bundle.txt'
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          "Windows bundle probe root: $root" | Set-Content $log
+          "Windows bundle probe executable: $exe" | Add-Content $log
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            $buildRoot = Join-Path $root 'build\windows'
+            if (Test-Path $buildRoot) {
+              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
+                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
+            }
+            type $log
+            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
+          }
+          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            type $log
+            exit 1
+          }
+          type $log
+        timeout-minutes: 10
+      - name: Prove the confined C++ portable render route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          function Invoke-ConfinedProbe {
+            param([string]$mode, [bool]$startup, [string]$loader = 'none')
+            $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
+            $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
+            $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
+            $modeDebugLog = Join-Path $root "render-debug-$mode.log"
+            Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+            $env:PDF_RENDER_PROBE_OUT = $report
+            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader
+            if ($startup) {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '1'
+            } else {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '0'
+            }
+            $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+              -ArgumentList '--portable-pdf-render-probe' `
+              -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+            $passed = $false
+            if (Test-Path $report) {
+              type $report
+              try {
+                $probeReport = Get-Content -Raw $report | ConvertFrom-Json
+                $passed = ($probeReport.ok -eq $true)
+                if (-not $startup) {
+                  $passed = $passed -and
+                    ($probeReport.sharedTransport -eq $true) -and
+                    ($probeReport.sharedGenerationRefused -eq $true) -and
+                    ($probeReport.sharedStateRefused -eq $true) -and
+                    ($probeReport.sharedCapacityRefused -eq $true) -and
+                    ($probeReport.sharedMetadataRefused -eq $true) -and
+                    ($probeReport.oversizedTileRefused -eq $true) -and
+                    @($probeReport.cases).Count -eq 7
+                }
+              } catch {
+                $passed = $false
+              }
+            }
+            if (Test-Path $log) { type $log }
+            if (Test-Path $err) { type $err }
+            if (Test-Path $debugLog) {
+              Copy-Item $debugLog $modeDebugLog
+              Remove-Item -Force $debugLog
+            }
+            $script:probePassed = $process.ExitCode -eq 0 -and $passed -eq $true
+            if (-not $script:probePassed -and (Test-Path $modeDebugLog)) {
+              Get-Content $modeDebugLog -Tail 120
+            }
+          }
+          Invoke-ConfinedProbe -mode 'startup' -startup $true
+          if (-not $script:probePassed) { exit 1 }
+          Invoke-ConfinedProbe -mode 'render' -startup $false
+          if (-not $script:probePassed) {
+            Invoke-ConfinedProbe -mode 'render-snaps' -startup $false -loader 'snaps'
+            exit 1
+          }
+        timeout-minutes: 10
+      - name: Prove the production Dart native command route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $report = Join-Path $root 'pdf-render-worker-probe-production.json'
+          $log = Join-Path $root 'pdf-render-worker-probe-production.log'
+          $err = Join-Path $root 'pdf-render-worker-probe-production.err'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          $modeDebugLog = Join-Path $root 'render-debug-production.log'
+          $fixtureDir = Join-Path $root 'build\pdf-native-commands-fixtures'
+          Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+          if (Test-Path $fixtureDir) { Remove-Item -Recurse -Force $fixtureDir }
+          New-Item -ItemType Directory -Force -Path $fixtureDir | Out-Null
+          $manifest = Get-Content -Raw (Join-Path $root 'test\corpus\native-commands-manifest.json') | ConvertFrom-Json
+          foreach ($fixture in $manifest.fixtures.PSObject.Properties) {
+            $item = $fixture.Value
+            $encoded = Join-Path $root (Join-Path 'test\corpus' $item.base64)
+            $bytes = [Convert]::FromBase64String((Get-Content -Raw $encoded))
+            if ($bytes.Length -ne $item.bytes) { throw "Fixture length mismatch: $($fixture.Name)" }
+            $destination = Join-Path $fixtureDir $fixture.Name
+            [IO.File]::WriteAllBytes($destination, $bytes)
+            $actual = (Get-FileHash -Algorithm SHA256 $destination).Hash.ToLowerInvariant()
+            if ($actual -ne $item.sha256) { throw "Fixture SHA-256 mismatch: $($fixture.Name)" }
+          }
+          $env:PDF_RENDER_PROBE_READ_DOC = Join-Path $fixtureDir 'pdf-render-probe.pdf'
+          $env:PDF_RENDER_PROBE_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-encrypted.pdf'
+          $env:PDF_RENDER_PROBE_SIGNED_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-signed-encrypted.pdf'
+          $env:PDF_RENDER_PROBE_REPAIRED_DOC = Join-Path $fixtureDir 'pdf-render-repaired.pdf'
+          $env:PDF_RENDER_PROBE_PASSWORD = $manifest.password
+          $env:PDF_RENDER_PROBE_TRUSTED_LEAF = $manifest.trustedLeaf
+          $env:PDF_RENDER_PRODUCTION_PROBE_OUT = $report
+          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+            -ArgumentList '--portable-pdf-production-probe' `
+            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          $passed = $false
+          if (Test-Path $report) {
+            type $report
+            try {
+              $probeReport = Get-Content -Raw $report | ConvertFrom-Json
+              $passed = ($probeReport.ok -eq $true) -and
+                ($probeReport.confined -eq $true) -and
+                ($probeReport.sidecarFree -eq $true) -and
+                ($probeReport.leasesReleased -eq $true) -and
+                ($probeReport.wholePageRawRefused -eq $true) -and
+                ($probeReport.invalidPageRefused -eq $true) -and
+                ($probeReport.oversizedTileRefused -eq $true) -and
+                ($probeReport.close -eq $true) -and
+                ($probeReport.dispose -eq $true) -and
+                ($probeReport.poolOk -eq $true) -and
+                (@($probeReport.workerConfinement).Count -eq $probeReport.pool.workerCount) -and
+                (@($probeReport.workerDisposal).Count -eq $probeReport.pool.workerCount) -and
+                @($probeReport.commands.PSObject.Properties).Count -eq 15 -and
+                @($probeReport.commands.PSObject.Properties | Where-Object { $_.Value -ne $true }).Count -eq 0 -and
+                @($probeReport.cases).Count -eq 7 -and
+                @($probeReport.cases | Where-Object { $_.ok -ne $true }).Count -eq 0
+            } catch {
+              $passed = $false
+            }
+          }
+          if (Test-Path $log) { type $log }
+          if (Test-Path $err) { type $err }
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog $modeDebugLog
+            Remove-Item -Force $debugLog
+          }
+          if ($process.ExitCode -ne 0 -or -not $passed) {
+            if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
+            exit 1
+          }
+        timeout-minutes: 10
+      - name: Publish the Windows build evidence on the ci-log branch
+        # lot 538: the step speaks PowerShell like the ping of
+        # the PC ( the git of the service answers the clone and
+        # the push of the heartbeat ), the tail rides the
+        # branch and the message carries the id of the run
+        if: always()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path windows-build.txt) -and -Not (Test-Path pdf-render-bundle.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          if (Test-Path windows-build.txt) {
+            Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")
+            Get-Content windows-build.txt -Tail 160 |
+              Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          }
+          if (Test-Path pdf-render-bundle.txt) {
+            Get-Content pdf-render-bundle.txt |
+              Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8
+          }
+          foreach ($pattern in @('pdf-render-worker-probe-*.json', 'pdf-render-worker-probe-*.log', 'pdf-render-worker-probe-*.err', 'render-debug-*.log')) {
+            Get-ChildItem -Path (Get-Location).Path -Filter $pattern -File -ErrorAction SilentlyContinue |
+              ForEach-Object { Copy-Item $_.FullName (Join-Path $d $_.Name) }
+          }
+          $debugLog = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\render-debug.log'
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog (Join-Path $d 'render-debug.log')
+          }
+          $events = Get-WinEvent -FilterHashtable @{
+            LogName = 'Application'
+            StartTime = (Get-Date).AddMinutes(-30)
+          } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'LestangPdfEditor|flutter_windows|0xc0000142' }
+          $eventText = $events |
+            Sort-Object TimeCreated |
+            Format-List TimeCreated, Id, ProviderName, Message |
+            Out-String
+          if ([string]::IsNullOrWhiteSpace($eventText)) {
+            $eventText = 'No matching Application event.'
+          }
+          Set-Content (Join-Path $d 'windows-application-events.txt') -Value $eventText -Encoding utf8
+          $exe = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          if (Test-Path $exe) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+            if (Test-Path $vswhere) {
+              $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+              $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') -ErrorAction SilentlyContinue |
+                Select-Object -Last 1
+              if ($null -ne $dumpbin) {
+                $dumpbinPath = $dumpbin.FullName
+                $files = @(Get-Item $exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
+                $worker = Join-Path (Split-Path $exe) 'LestangPdfWorker.exe'
+                if (Test-Path $worker) { $files += @(Get-Item $worker) }
+                $importText = foreach ($file in $files) {
+                  "===== $($file.Name) ====="
+                  & $dumpbinPath /dependents $file.FullName 2>&1
+                }
+                $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
+                $headerNames = @(
+                  'icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll',
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
+                  'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'ucrtbase.dll'
+                )
+                $headerText = foreach ($name in $headerNames) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    "===== $name ====="
+                    & $dumpbinPath /headers $file 2>&1
+                  }
+                }
+                $headerText | Out-File (Join-Path $d 'windows-headers.txt') -Encoding utf8
+                if (Test-Path $worker) {
+                  $workerImportText = @(
+                    '===== LestangPdfWorker.exe full imports ====='
+                  ) + @(& $dumpbinPath /imports $worker 2>&1)
+                  $workerImportText |
+                    Out-File (Join-Path $d 'windows-worker-imports.txt') -Encoding utf8
+                }
+                $pdfium = Join-Path (Split-Path $exe) 'pdfium.dll'
+                if (Test-Path $pdfium) {
+                  $pdfiumImportText = @(
+                    '===== pdfium.dll full imports ====='
+                  ) + @(& $dumpbinPath /imports $pdfium 2>&1)
+                  $pdfiumImportText |
+                    Out-File (Join-Path $d 'windows-pdfium-imports.txt') -Encoding utf8
+                }
+                $bundleText = foreach ($name in @(
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll',
+                  'MSVCP140.dll', 'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll',
+                  'ucrtbase.dll'
+                )) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    $item = Get-Item $file
+                    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
+                    "$name length=$($item.Length) sha256=$hash"
+                  }
+                }
+                $bundleText | Out-File (Join-Path $d 'windows-worker-bundle.txt') -Encoding utf8
+              }
+            }
+          }
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add .
+          git commit -q -m "windows-build evidence of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
+
+  # lot 650: the wall of the windows CI answered the sum of the
+  # worker compile and the app compile. The self-test of the
+  # worker walks its own parallel job: it needs the changes
+  # filter only, it answers the GitHub-hosted band so the proof
+  # holds even when the house sleeps, and its log rides the
+  # ci-log branch of its own job.
+  windows-worker:
+    needs: [changes]
+    if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-latest
+    # the lean job answers in a few minutes on the cold runner,
+    # it cancels itself at fifteen instead of hanging
+    timeout-minutes: 15
+    # lot 538: the tail of a red self-test rides the ci-log
+    # branch, the token of the run needs the write
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # lot 540: the same silence of the antivirus walks the
+      # ephemeral runner of the self-test, the CMake of the
+      # worker writes thousands of files
+      - name: Silence the antivirus of the ephemeral runner
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Choose the Windows worker build path
+        # lot 568: use CMake when available and the MSVC developer
+        # environment directly otherwise; runner routing is unchanged.
+        shell: powershell
+        run: |
+          $log = 'windows-worker.txt'
+          Add-Content $log '===== Windows worker build path ====='
+          $cmake = Get-Command cmake -ErrorAction SilentlyContinue
+          if ($null -ne $cmake) {
+            Add-Content $log "cmake available: $($cmake.Source)"
+            echo 'WORKER_DIRECT_MSVC=false' >> $env:GITHUB_ENV
+          } else {
+            Add-Content $log 'cmake unavailable; direct MSVC fallback'
+            echo 'WORKER_DIRECT_MSVC=true' >> $env:GITHUB_ENV
+          }
+      - name: Build and run the Windows native worker self-test
+        if: env.WORKER_DIRECT_MSVC != 'true'
+        # lot 567: the standalone worker project stays out of the app build;
+        # this explicit target proves the MSVC compilation and self-test.
+        shell: cmd
+        run: |
+          echo ===== Windows worker self-test ===== >> windows-worker.txt
+          cmake -S windows\worker -B worker-build -DCMAKE_BUILD_TYPE=Debug >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          cmake --build worker-build --config Debug --target LestangPdfEditorWorker LestangPdfWorker >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          type windows-worker.txt
+      - name: Build and run the Windows native worker self-test with MSVC directly
+        if: env.WORKER_DIRECT_MSVC == 'true'
+        shell: cmd
+        run: |
+          echo ===== Windows worker direct MSVC self-test ===== >> windows-worker.txt
+          if not exist worker-build\worker mkdir worker-build\worker
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\pdf_crypt ^
+            native\worker\main.cpp ^
+            native\worker\job.cpp ^
+            native\worker\job_callback.cpp ^
+            native\worker\job_io.cpp ^
+            native\worker\job_network_callback.cpp ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            /Fe:worker-build\worker\LestangPdfEditorWorker.exe >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\common /I native\pdf_worker /I native\pdf_crypt ^
+            native\pdf_worker\worker_main.cpp ^
+            native\pdf_worker\persistent_pdf_worker.cpp ^
+            native\pdf_worker\file_protocol_json.cpp ^
+            native\pdf_worker\document_open.cpp ^
+            native\pdf_worker\document_reads.cpp ^
+            native\pdf_worker\pdf_jpeg_encoder.cpp ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            native\common\pdf_render_c_api.cpp ^
+            /Fe:worker-build\worker\LestangPdfWorker.exe >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-worker.txt 2>&1
+          if errorlevel 1 (
+            type windows-worker.txt
+            exit /b 1
+          )
+          type windows-worker.txt
+      - name: Publish the Windows worker evidence on the ci-log branch
+        # lot 538: the tail of a red self-test rides the ci-log
+        # branch of its own job, the message carries the id of the run
+        if: always()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path windows-worker.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "windows-worker-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Copy-Item windows-worker.txt (Join-Path $d "ci-full-windows-worker.txt")
+          Get-Content windows-worker.txt -Tail 160 |
+            Set-Content (Join-Path $d "ci-tail-windows-worker.txt")
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add .
+          git commit -q -m "windows-worker evidence of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-worker
+
   # lot 410: the half _WIN32 was COMPILED by mingw on Linux and RUN by
   # nobody. This job builds the same core with MSVC, the compiler the
   # runner of Windows really uses, with /W4 /WX ( the warnings mingw never
@@ -3609,502 +4157,6 @@ jobs:
         timeout-minutes: 3
 
 
-  # lot 538: the Windows app answers the CI at last: the suite
-  # walks under Linux and macOS, the native halves compile the
-  # kernels, nobody ever built the whole app of windows/. The
-  # debug build proves the Dart tree, the plugins and the CMake
-  # of the lot 529 on a real Windows kernel, the same walk the
-  # macOS band answers for its half. The action of Flutter reads
-  # its manifest with jq: the GitHub runners answer it
-  # preinstalled, the house of Windows answers jq on the PATH
-  # of its service or the job dies at the guard ( the same
-  # floor the band of WSL answered in the lot 537 ), the first
-  # run of the house downloads the SDK of Flutter in the cache
-  # of the runner, the walk answers once
-  windows-build:
-    needs: [changes, runners]
-    if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # lot 536: the PC of the house answers this band behind the
-    # heartbeat probe, the GitHub runners walk the fallback
-    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
-    # the cold GitHub runner answers in a quarter of an hour (
-    # the SDK and the CMake walk the first run ), the job
-    # cancels itself at fortyfive instead of hanging
-    timeout-minutes: 45
-    # lot 538: the tail of a red build rides the ci-log
-    # branch, the token of the run needs the write
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      # lot 552: the self-hosted PC keeps a persistent pub cache named
-      # after the runner; the GitHub-hosted fallback uses runner.temp
-      # and an actions cache keyed by OS, architecture and lockfile.
-      - name: Isolate the pub cache
-        shell: powershell
-        run: |
-          if ($env:RUNNER_ENVIRONMENT -eq 'self-hosted') {
-            $pubCache = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)
-            echo "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
-          } else {
-            echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
-          }
-        timeout-minutes: 3
-      - name: Cache the pub cache
-        uses: actions/cache@v5
-        continue-on-error: true
-        if: runner.environment == 'github-hosted'
-        with:
-          path: ${{ runner.temp }}/pub-cache
-          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
-        timeout-minutes: 3
-      # lot 540: the same silence of the antivirus walks the
-      # ephemeral runner of the build, the CMake of the app and
-      # the plugins write thousands of files, the scan of the
-      # Defender taxes every one of them
-      - name: Silence the antivirus of the ephemeral runner
-        if: runner.environment == 'github-hosted'
-        shell: powershell
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
-      # lot 556: the self-hosted PC reuses its local SDK;
-      # GitHub-hosted shares the OS/arch cache key.
-      - uses: ./.github/actions/flutter
-        with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: ${{ runner.environment == 'github-hosted' }}
-          # lot 556: each self-hosted agent keeps its own local SDK path;
-          # the local action serializes cold WSL installation with flock.
-          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
-          # the separate pub-cache step above owns the dependencies
-          pub-cache: false
-      - name: Provide the pinned NuGet CLI when the runner lacks it
-        # flutter_tts needs NuGet; keep this bootstrap portable and pinned.
-        shell: powershell
-        run: |
-          if (Get-Command nuget.exe -ErrorAction SilentlyContinue) { exit 0 }
-          $ProgressPreference = 'SilentlyContinue'
-          $nugetDir = Join-Path $env:RUNNER_TEMP 'lestang-nuget-8.0.1'
-          $nugetExe = Join-Path $nugetDir 'nuget.exe'
-          New-Item -ItemType Directory -Force -Path $nugetDir | Out-Null
-          Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v8.0.1/nuget.exe' -OutFile $nugetExe
-          $actualHash = (Get-FileHash -Algorithm SHA256 $nugetExe).Hash
-          if ($actualHash -ne '9D5477E6945035F9200391F20E42446590F8EAB173A0FEF5DD34C00E6F2E67B7') {
-            throw "NuGet SHA-256 mismatch: $actualHash"
-          }
-          & $nugetExe help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'NuGet executable validation failed' }
-          Add-Content $env:GITHUB_PATH $nugetDir
-        timeout-minutes: 3
-      - uses: ilammy/msvc-dev-cmd@v1
-      - name: Choose the Windows worker build path
-        # lot 568: use CMake when available and the MSVC developer
-        # environment directly otherwise; runner routing is unchanged.
-        shell: powershell
-        run: |
-          $log = 'windows-build.txt'
-          Add-Content $log '===== Windows worker build path ====='
-          $cmake = Get-Command cmake -ErrorAction SilentlyContinue
-          if ($null -ne $cmake) {
-            Add-Content $log "cmake available: $($cmake.Source)"
-            echo 'WORKER_DIRECT_MSVC=false' >> $env:GITHUB_ENV
-          } else {
-            Add-Content $log 'cmake unavailable; direct MSVC fallback'
-            echo 'WORKER_DIRECT_MSVC=true' >> $env:GITHUB_ENV
-          }
-      - name: Build and run the Windows native worker self-test
-        if: env.WORKER_DIRECT_MSVC != 'true'
-        # lot 567: the standalone worker project stays out of the app build;
-        # this explicit target proves the MSVC compilation and self-test.
-        shell: cmd
-        run: |
-          echo ===== Windows worker self-test ===== >> windows-build.txt
-          cmake -S windows\worker -B worker-build -DCMAKE_BUILD_TYPE=Debug >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          cmake --build worker-build --config Debug --target LestangPdfEditorWorker LestangPdfWorker >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          type windows-build.txt
-      - name: Build and run the Windows native worker self-test with MSVC directly
-        if: env.WORKER_DIRECT_MSVC == 'true'
-        shell: cmd
-        run: |
-          echo ===== Windows worker direct MSVC self-test ===== >> windows-build.txt
-          if not exist worker-build\worker mkdir worker-build\worker
-          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\pdf_crypt ^
-            native\worker\main.cpp ^
-            native\worker\job.cpp ^
-            native\worker\job_callback.cpp ^
-            native\worker\job_io.cpp ^
-            native\worker\job_network_callback.cpp ^
-            native\pdf_crypt\pdf_crypt_native.cpp ^
-            /Fe:worker-build\worker\LestangPdfEditorWorker.exe >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\common /I native\pdf_worker /I native\pdf_crypt ^
-            native\pdf_worker\worker_main.cpp ^
-            native\pdf_worker\persistent_pdf_worker.cpp ^
-            native\pdf_worker\file_protocol_json.cpp ^
-            native\pdf_worker\document_open.cpp ^
-            native\pdf_worker\document_reads.cpp ^
-            native\pdf_worker\pdf_jpeg_encoder.cpp ^
-            native\pdf_crypt\pdf_crypt_native.cpp ^
-            native\common\pdf_render_c_api.cpp ^
-            /Fe:worker-build\worker\LestangPdfWorker.exe >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            type windows-build.txt
-            exit /b 1
-          )
-          type windows-build.txt
-      - name: Build the Windows app in debug
-        # lot 538: the tee of cmd answers the console and the tail
-        # at once, a red pub get never dies in silence ( the tee of
-        # PowerShell lost the last words of the run 50837884352,
-        # the shell of the native halves never loses a byte ), the
-        # doctor walks first: the toolchain of the machine answers
-        # the tail even when the build dies without a word
-        shell: cmd
-        run: |
-          rem Flutter resolves to flutter.bat. CALL is required inside this
-          rem generated cmd script, otherwise the first batch transfers control
-          rem and the following pub get and build lines never execute.
-          call flutter doctor -v >> windows-build.txt 2>&1
-          call flutter pub get --offline >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            call flutter pub get >> windows-build.txt 2>&1
-            if errorlevel 1 exit /b 1
-          )
-          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
-          if errorlevel 1 exit /b 1
-          type windows-build.txt
-      - name: Capture the direct Windows INSTALL error
-        if: failure()
-        continue-on-error: true
-        shell: powershell
-        run: |
-          $root = (Get-Location).Path
-          $log = Join-Path $root 'windows-build.txt'
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $vs = & $vswhere -latest -products * -property installationPath
-          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
-          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
-          Push-Location (Join-Path $root 'build\windows\x64')
-          try {
-            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
-          } finally {
-            Pop-Location
-          }
-          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
-          "direct install exit=$($process.ExitCode)" | Add-Content $log
-          Get-Content $stdout | Add-Content $log
-          Get-Content $stderr | Add-Content $log
-          Get-Content $log
-      - name: Prove the bundled PDFium default render
-        shell: powershell
-        run: |
-          $root = (Get-Location).Path
-          $log = Join-Path $root 'pdf-render-bundle.txt'
-          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          "Windows bundle probe root: $root" | Set-Content $log
-          "Windows bundle probe executable: $exe" | Add-Content $log
-          if (-not (Test-Path $exe -PathType Leaf)) {
-            $buildRoot = Join-Path $root 'build\windows'
-            if (Test-Path $buildRoot) {
-              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
-                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
-            }
-            type $log
-            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
-          }
-          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            type $log
-            exit 1
-          }
-          type $log
-        timeout-minutes: 10
-      - name: Prove the confined C++ portable render route
-        shell: powershell
-        env:
-          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
-        run: |
-          $root = (Get-Location).Path
-          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
-          function Invoke-ConfinedProbe {
-            param([string]$mode, [bool]$startup, [string]$loader = 'none')
-            $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
-            $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
-            $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
-            $modeDebugLog = Join-Path $root "render-debug-$mode.log"
-            Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
-            $env:PDF_RENDER_PROBE_OUT = $report
-            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader
-            if ($startup) {
-              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '1'
-            } else {
-              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '0'
-            }
-            $process = Start-Process -FilePath $exe -WorkingDirectory $root `
-              -ArgumentList '--portable-pdf-render-probe' `
-              -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
-            $passed = $false
-            if (Test-Path $report) {
-              type $report
-              try {
-                $probeReport = Get-Content -Raw $report | ConvertFrom-Json
-                $passed = ($probeReport.ok -eq $true)
-                if (-not $startup) {
-                  $passed = $passed -and
-                    ($probeReport.sharedTransport -eq $true) -and
-                    ($probeReport.sharedGenerationRefused -eq $true) -and
-                    ($probeReport.sharedStateRefused -eq $true) -and
-                    ($probeReport.sharedCapacityRefused -eq $true) -and
-                    ($probeReport.sharedMetadataRefused -eq $true) -and
-                    ($probeReport.oversizedTileRefused -eq $true) -and
-                    @($probeReport.cases).Count -eq 7
-                }
-              } catch {
-                $passed = $false
-              }
-            }
-            if (Test-Path $log) { type $log }
-            if (Test-Path $err) { type $err }
-            if (Test-Path $debugLog) {
-              Copy-Item $debugLog $modeDebugLog
-              Remove-Item -Force $debugLog
-            }
-            $script:probePassed = $process.ExitCode -eq 0 -and $passed -eq $true
-            if (-not $script:probePassed -and (Test-Path $modeDebugLog)) {
-              Get-Content $modeDebugLog -Tail 120
-            }
-          }
-          Invoke-ConfinedProbe -mode 'startup' -startup $true
-          if (-not $script:probePassed) { exit 1 }
-          Invoke-ConfinedProbe -mode 'render' -startup $false
-          if (-not $script:probePassed) {
-            Invoke-ConfinedProbe -mode 'render-snaps' -startup $false -loader 'snaps'
-            exit 1
-          }
-        timeout-minutes: 10
-      - name: Prove the production Dart native command route
-        shell: powershell
-        env:
-          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
-        run: |
-          $root = (Get-Location).Path
-          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          $report = Join-Path $root 'pdf-render-worker-probe-production.json'
-          $log = Join-Path $root 'pdf-render-worker-probe-production.log'
-          $err = Join-Path $root 'pdf-render-worker-probe-production.err'
-          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
-          $modeDebugLog = Join-Path $root 'render-debug-production.log'
-          $fixtureDir = Join-Path $root 'build\pdf-native-commands-fixtures'
-          Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
-          if (Test-Path $fixtureDir) { Remove-Item -Recurse -Force $fixtureDir }
-          New-Item -ItemType Directory -Force -Path $fixtureDir | Out-Null
-          $manifest = Get-Content -Raw (Join-Path $root 'test\corpus\native-commands-manifest.json') | ConvertFrom-Json
-          foreach ($fixture in $manifest.fixtures.PSObject.Properties) {
-            $item = $fixture.Value
-            $encoded = Join-Path $root (Join-Path 'test\corpus' $item.base64)
-            $bytes = [Convert]::FromBase64String((Get-Content -Raw $encoded))
-            if ($bytes.Length -ne $item.bytes) { throw "Fixture length mismatch: $($fixture.Name)" }
-            $destination = Join-Path $fixtureDir $fixture.Name
-            [IO.File]::WriteAllBytes($destination, $bytes)
-            $actual = (Get-FileHash -Algorithm SHA256 $destination).Hash.ToLowerInvariant()
-            if ($actual -ne $item.sha256) { throw "Fixture SHA-256 mismatch: $($fixture.Name)" }
-          }
-          $env:PDF_RENDER_PROBE_READ_DOC = Join-Path $fixtureDir 'pdf-render-probe.pdf'
-          $env:PDF_RENDER_PROBE_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-encrypted.pdf'
-          $env:PDF_RENDER_PROBE_SIGNED_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-signed-encrypted.pdf'
-          $env:PDF_RENDER_PROBE_REPAIRED_DOC = Join-Path $fixtureDir 'pdf-render-repaired.pdf'
-          $env:PDF_RENDER_PROBE_PASSWORD = $manifest.password
-          $env:PDF_RENDER_PROBE_TRUSTED_LEAF = $manifest.trustedLeaf
-          $env:PDF_RENDER_PRODUCTION_PROBE_OUT = $report
-          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
-            -ArgumentList '--portable-pdf-production-probe' `
-            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
-          $passed = $false
-          if (Test-Path $report) {
-            type $report
-            try {
-              $probeReport = Get-Content -Raw $report | ConvertFrom-Json
-              $passed = ($probeReport.ok -eq $true) -and
-                ($probeReport.confined -eq $true) -and
-                ($probeReport.sidecarFree -eq $true) -and
-                ($probeReport.leasesReleased -eq $true) -and
-                ($probeReport.wholePageRawRefused -eq $true) -and
-                ($probeReport.invalidPageRefused -eq $true) -and
-                ($probeReport.oversizedTileRefused -eq $true) -and
-                ($probeReport.close -eq $true) -and
-                ($probeReport.dispose -eq $true) -and
-                ($probeReport.poolOk -eq $true) -and
-                (@($probeReport.workerConfinement).Count -eq $probeReport.pool.workerCount) -and
-                (@($probeReport.workerDisposal).Count -eq $probeReport.pool.workerCount) -and
-                @($probeReport.commands.PSObject.Properties).Count -eq 15 -and
-                @($probeReport.commands.PSObject.Properties | Where-Object { $_.Value -ne $true }).Count -eq 0 -and
-                @($probeReport.cases).Count -eq 7 -and
-                @($probeReport.cases | Where-Object { $_.ok -ne $true }).Count -eq 0
-            } catch {
-              $passed = $false
-            }
-          }
-          if (Test-Path $log) { type $log }
-          if (Test-Path $err) { type $err }
-          if (Test-Path $debugLog) {
-            Copy-Item $debugLog $modeDebugLog
-            Remove-Item -Force $debugLog
-          }
-          if ($process.ExitCode -ne 0 -or -not $passed) {
-            if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
-            exit 1
-          }
-        timeout-minutes: 10
-      - name: Publish the Windows build evidence on the ci-log branch
-        # lot 538: the step speaks PowerShell like the ping of
-        # the PC ( the git of the service answers the clone and
-        # the push of the heartbeat ), the tail rides the
-        # branch and the message carries the id of the run
-        if: always()
-        continue-on-error: true
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if (-Not (Test-Path windows-build.txt) -and -Not (Test-Path pdf-render-bundle.txt)) { exit 0 }
-          $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
-          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
-          New-Item -ItemType Directory -Path $d | Out-Null
-          if (Test-Path windows-build.txt) {
-            Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")
-            Get-Content windows-build.txt -Tail 160 |
-              Set-Content (Join-Path $d "ci-tail-windows-build.txt")
-          }
-          if (Test-Path pdf-render-bundle.txt) {
-            Get-Content pdf-render-bundle.txt |
-              Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8
-          }
-          foreach ($pattern in @('pdf-render-worker-probe-*.json', 'pdf-render-worker-probe-*.log', 'pdf-render-worker-probe-*.err', 'render-debug-*.log')) {
-            Get-ChildItem -Path (Get-Location).Path -Filter $pattern -File -ErrorAction SilentlyContinue |
-              ForEach-Object { Copy-Item $_.FullName (Join-Path $d $_.Name) }
-          }
-          $debugLog = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\render-debug.log'
-          if (Test-Path $debugLog) {
-            Copy-Item $debugLog (Join-Path $d 'render-debug.log')
-          }
-          $events = Get-WinEvent -FilterHashtable @{
-            LogName = 'Application'
-            StartTime = (Get-Date).AddMinutes(-30)
-          } -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'LestangPdfEditor|flutter_windows|0xc0000142' }
-          $eventText = $events |
-            Sort-Object TimeCreated |
-            Format-List TimeCreated, Id, ProviderName, Message |
-            Out-String
-          if ([string]::IsNullOrWhiteSpace($eventText)) {
-            $eventText = 'No matching Application event.'
-          }
-          Set-Content (Join-Path $d 'windows-application-events.txt') -Value $eventText -Encoding utf8
-          $exe = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          if (Test-Path $exe) {
-            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-            if (Test-Path $vswhere) {
-              $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-              $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') -ErrorAction SilentlyContinue |
-                Select-Object -Last 1
-              if ($null -ne $dumpbin) {
-                $dumpbinPath = $dumpbin.FullName
-                $files = @(Get-Item $exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
-                $worker = Join-Path (Split-Path $exe) 'LestangPdfWorker.exe'
-                if (Test-Path $worker) { $files += @(Get-Item $worker) }
-                $importText = foreach ($file in $files) {
-                  "===== $($file.Name) ====="
-                  & $dumpbinPath /dependents $file.FullName 2>&1
-                }
-                $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
-                $headerNames = @(
-                  'icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll',
-                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
-                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
-                  'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'ucrtbase.dll'
-                )
-                $headerText = foreach ($name in $headerNames) {
-                  $file = Join-Path (Split-Path $exe) $name
-                  if (Test-Path $file) {
-                    "===== $name ====="
-                    & $dumpbinPath /headers $file 2>&1
-                  }
-                }
-                $headerText | Out-File (Join-Path $d 'windows-headers.txt') -Encoding utf8
-                if (Test-Path $worker) {
-                  $workerImportText = @(
-                    '===== LestangPdfWorker.exe full imports ====='
-                  ) + @(& $dumpbinPath /imports $worker 2>&1)
-                  $workerImportText |
-                    Out-File (Join-Path $d 'windows-worker-imports.txt') -Encoding utf8
-                }
-                $pdfium = Join-Path (Split-Path $exe) 'pdfium.dll'
-                if (Test-Path $pdfium) {
-                  $pdfiumImportText = @(
-                    '===== pdfium.dll full imports ====='
-                  ) + @(& $dumpbinPath /imports $pdfium 2>&1)
-                  $pdfiumImportText |
-                    Out-File (Join-Path $d 'windows-pdfium-imports.txt') -Encoding utf8
-                }
-                $bundleText = foreach ($name in @(
-                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
-                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll',
-                  'MSVCP140.dll', 'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll',
-                  'ucrtbase.dll'
-                )) {
-                  $file = Join-Path (Split-Path $exe) $name
-                  if (Test-Path $file) {
-                    $item = Get-Item $file
-                    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
-                    "$name length=$($item.Length) sha256=$hash"
-                  }
-                }
-                $bundleText | Out-File (Join-Path $d 'windows-worker-bundle.txt') -Encoding utf8
-              }
-            }
-          }
-          Set-Location $d
-          git init -q .
-          git config user.email "ci@lestang.invalid"
-          git config user.name "ci"
-          git add .
-          git commit -q -m "windows-build evidence of run $env:GITHUB_RUN_ID"
-          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
 
 
 
