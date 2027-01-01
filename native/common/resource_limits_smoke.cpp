@@ -1,12 +1,17 @@
 /* Deterministic smoke tests for the common resource-limit policy.
     */
 #include "resource_limits.h"
+#include "respawn_policy.h"
 #include "worker_measurement.h"
 #include "worker_timeouts.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <limits>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -219,6 +224,137 @@ int main() {
           RequestTimeoutOf("open", 5120 * mib).count() == 600 &&
           RequestTimeoutOf("open", std::numeric_limits<std::int64_t>::max())
                   .count() == 600);
+
+  {
+    using lestang::sandbox::RespawnPolicy;
+    using lestang::sandbox::RespawnTime;
+    constexpr RespawnTime kMicros = 1000000;
+    constexpr RespawnTime kDay = 24 * 60 * 60 * kMicros;
+    constexpr RespawnTime kWindow = 10 * 60 * kMicros;
+    constexpr RespawnTime kT0 = 0;
+    RespawnPolicy p(kWindow, 5);
+    Pin("a fresh respawn policy has no incident and no wait",
+        p.IncidentCount(kT0) == 0 &&
+            p.WaitBeforeNextSpawn(kT0) == 0 && !p.gave_up());
+    p.RecordIncident(kT0);
+    Pin("the first backoff is one second",
+        p.WaitBeforeNextSpawn(kT0 + 200000) == 800000 &&
+            p.WaitBeforeNextSpawn(kT0 + kMicros) == 0);
+    p.RecordIncident(kT0 + 10 * kMicros);
+    p.RecordIncident(kT0 + 20 * kMicros);
+    p.RecordIncident(kT0 + 30 * kMicros);
+    p.RecordIncident(kT0 + 40 * kMicros);
+    const auto backoff_wait = p.WaitBeforeNextSpawn(kT0 + 41 * kMicros);
+    p.RecordIncident(kT0 + 50 * kMicros);
+    const auto expired_count = p.IncidentCount(kT0 + 2 * 365 * kDay);
+    Pin("the backoff reaches thirty seconds and the cap is sticky",
+        backoff_wait == 29 * kMicros && expired_count == 0 && p.gave_up() &&
+            p.WaitBeforeNextSpawn(kT0 + 2 * 365 * kDay) ==
+                lestang::sandbox::kRespawnGiveUpWait);
+    RespawnPolicy windowed(kWindow, 5);
+    for (int i = 0; i < 5; ++i) {
+      windowed.RecordIncident(kT0 + 10 * i * 60 * kMicros);
+    }
+    Pin("the strict window prunes before counting",
+        !windowed.gave_up() &&
+            windowed.IncidentCount(kT0 + 40 * 60 * kMicros) == 2 &&
+            windowed.IncidentCount(kT0 + 50 * 60 * kMicros) == 0);
+
+    RespawnPolicy boundary(kWindow, 5);
+    boundary.RecordIncident(kT0);
+    const auto at_window = boundary.IncidentCount(kT0 + kWindow);
+    const auto past_window = boundary.IncidentCount(kT0 + kWindow + 1);
+    Pin("the window boundary is strict to one microsecond",
+        at_window == 1 && past_window == 0);
+    RespawnPolicy backoff(kWindow, 5);
+    backoff.RecordIncident(kT0);
+    Pin("the backoff boundary is exact to one microsecond",
+        backoff.WaitBeforeNextSpawn(kT0 + kMicros - 1) == 1 &&
+            backoff.WaitBeforeNextSpawn(kT0 + kMicros) == 0 &&
+            backoff.WaitBeforeNextSpawn(kT0 + kMicros + 1) == 0);
+    RespawnPolicy ordered(10 * kMicros, 5);
+    ordered.RecordIncident(kT0 + 10 * kMicros);
+    ordered.RecordIncident(kT0);
+    const auto unordered_count = ordered.IncidentCount(kT0 + 20 * kMicros);
+    const auto ordered_pruned =
+        ordered.IncidentCount(kT0 + 20 * kMicros + 1);
+    Pin("out-of-order timestamps keep their insertion order",
+        unordered_count == 2 && ordered_pruned == 0);
+    RespawnPolicy negative(-1, 0);
+    negative.RecordIncident(kT0);
+    Pin("negative configurations never revive",
+        negative.gave_up() && negative.IncidentCount(kT0) == 0 &&
+            negative.WaitBeforeNextSpawn(kT0) ==
+                lestang::sandbox::kRespawnGiveUpWait);
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const std::array<std::array<std::int64_t, 2>, 5> configs{{
+        {{kWindow, 5}},
+        {{2 * kMicros, 2}},
+        {{0, 1}},
+        {{-1, 0}},
+        {{kWindow, -1}},
+    }};
+    const std::array<int, 6> queries{{-1, 0, 1, 2, 10, 11}};
+    for (std::size_t config_index = 0; config_index < configs.size();
+         ++config_index) {
+      const auto& config = configs[config_index];
+      for (int length = 0; length <= 6; ++length) {
+        int combinations = 1;
+        for (int i = 0; i < length; ++i) combinations *= 3;
+        for (int code = 0; code < combinations; ++code) {
+          int cursor = code;
+          std::array<int, 6> offsets{};
+          for (int i = 0; i < length; ++i) {
+            offsets[i] = cursor % 3 - 1;
+            cursor /= 3;
+          }
+          for (std::size_t q1_index = 0; q1_index < queries.size();
+               ++q1_index) {
+            for (std::size_t q2_index = 0; q2_index < queries.size();
+                 ++q2_index) {
+              const int q1 = queries[q1_index];
+              const int q2 = queries[q2_index];
+              RespawnPolicy model(config[0], config[1]);
+              const auto at = [](int seconds) -> RespawnTime {
+                return seconds * kMicros;
+              };
+              for (int i = 0; i < length; ++i) {
+                model.RecordIncident(at(offsets[i]));
+              }
+              const auto count1 = static_cast<std::int64_t>(
+                  model.IncidentCount(at(q1)));
+              const auto wait = model.WaitBeforeNextSpawn(at(q2));
+              const auto count2 = static_cast<std::int64_t>(
+                  model.IncidentCount(at(q2)));
+              const std::array<std::int64_t, 9> values{{
+                  static_cast<std::int64_t>(config_index),
+                  length,
+                  code,
+                  static_cast<std::int64_t>(q1_index),
+                  static_cast<std::int64_t>(q2_index),
+                  count1,
+                  wait,
+                  count2,
+                  model.gave_up() ? 1 : 0,
+              }};
+              for (const auto value : values) {
+                auto bits = static_cast<std::uint64_t>(value);
+                for (int shift = 0; shift < 64; shift += 8) {
+                  digest ^= (bits >> shift) & 0xffu;
+                  digest *= 16777619u;
+                }
+              }
+              ++cases;
+            }
+          }
+        }
+      }
+    }
+    Pin("the portable respawn twin matches all 196740 scenarios",
+        cases == 196740u && digest == 0xd7b7080eu);
+  }
 
   if (g_failures != 0) {
     std::fprintf(stderr, "resource limits smoke failed: %d pin(s)\n", g_failures);
