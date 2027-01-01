@@ -32,3 +32,55 @@ lib/pdf_editor/screen_ocr.dart -text
 # det yml, the size pin refused the 937 bytes against the 885 )
 *.onnx -text
 assets/ocr/*.yml -text
+# lot 649: the rules of the lot 524 covered the classes the lots
+# pinned, the clones of Windows with autocrlf true smudged the
+# classes without a rule ( the .inc of the sandbox broke the pin
+# of the OCR ceiling, the CRLF of the pdf fixture of the corpus
+# moved the bytes of the xref walk of the signatures ), the
+# classes the tests READ and the classes the machines EXECUTE
+# walk the same law now, the binaries answer -text so no
+# checkout ever touches their bytes. The audit of a fresh
+# worktree walks the last sleepers: the C of miniz walks LF
+# under its rule, the C# helper of the hang capture walks LF
+# with the rule of its class.
+*.c text eol=lf
+*.cc text eol=lf
+*.cs text eol=lf
+*.inc text eol=lf
+*.in text eol=lf
+*.sh text eol=lf
+*.swift text eol=lf
+*.mm text eol=lf
+*.asm text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.cmake text eol=lf
+*.plist text eol=lf
+*.entitlements text eol=lf
+*.xcconfig text eol=lf
+*.strings text eol=lf
+*.pbxproj text eol=lf
+*.podspec text eol=lf
+*.gradle text eol=lf
+*.properties text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.txt text eol=lf
+*.fvmrc text eol=lf
+*.gitignore text eol=lf
+*.pdf -text
+*.png -text
+*.jpg -text
+*.ico -text
+*.icns -text
+*.dll -text
+*.dylib -text
+*.so -text
+*.a -text
+*.lib -text
+*.bin -text
+*.dat -text
+*.ttf -text
+*.b64 -text
+*.cipher -text
