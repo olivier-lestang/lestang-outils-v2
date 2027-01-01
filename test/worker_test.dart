@@ -125,5 +125,27 @@ void main() {
         const Duration(minutes: 10),
       );
     });
+
+    test('the native twin keeps every clock boundary ( lot 656 )', () {
+      const mib = 1024 * 1024;
+      expect(requestTimeoutOf('Open', fileBytes: mib),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open ', fileBytes: mib),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open', fileBytes: mib - 1),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open', fileBytes: mib + 1),
+          const Duration(seconds: 71));
+      expect(requestTimeoutOf('open', fileBytes: 2 * mib - 1),
+          const Duration(seconds: 71));
+      expect(requestTimeoutOf('open', fileBytes: 2 * mib),
+          const Duration(seconds: 72));
+      expect(requestTimeoutOf('open', fileBytes: 529 * mib),
+          const Duration(seconds: 599));
+      expect(requestTimeoutOf('open', fileBytes: 530 * mib),
+          const Duration(minutes: 10));
+      expect(requestTimeoutOf('open', fileBytes: 531 * mib),
+          const Duration(minutes: 10));
+    });
   });
 }
