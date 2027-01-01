@@ -324,7 +324,7 @@ int main() {
               const int q2 = queries[q2_index];
               RespawnPolicy model(config[0], config[1]);
               const auto at = [](int seconds) -> RespawnTime {
-                return seconds * kMicros;
+                return seconds * lestang::sandbox::kRespawnMicrosPerSecond;
               };
               for (int i = 0; i < length; ++i) {
                 model.RecordIncident(at(offsets[i]));
