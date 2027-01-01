@@ -156,4 +156,75 @@ void main() {
       expect(uids(store), before);
     });
   });
+
+  group('Lot 657 portable layer order twin', () {
+    test('empty lists and unknown ids stay unchanged for every command', () {
+      const empty = <String>[];
+      for (final command in LayerMove.values) {
+        expect(LayerOrder(empty).move('a', command).ids, isEmpty);
+      }
+
+      final ids = ['a', 'b', 'c'];
+      final order = LayerOrder(ids);
+      for (final command in LayerMove.values) {
+        expect(order.move('z', command).ids, ['a', 'b', 'c']);
+      }
+      expect(ids, ['a', 'b', 'c']);
+    });
+
+    test('duplicate ids keep the Dart first-occurrence and clamp semantics', () {
+      expect(LayerOrder(['a', 'b', 'a']).bringToFront('a').ids, ['b', 'a']);
+      expect(LayerOrder(['a', 'b', 'a']).moveForward('a').ids, ['b', 'a']);
+      expect(LayerOrder(['a', 'b', 'a']).moveBackward('a').ids,
+          ['a', 'b', 'a']);
+      expect(LayerOrder(['a', 'a', 'b']).sendToBack('a').ids, ['a', 'a', 'b']);
+      expect(LayerOrder(['a', 'b', 'b']).moveForward('b').ids, ['a', 'b']);
+    });
+
+    test('the exhaustive small-order digest matches the C++ twin', () {
+      /* FNV-1a over four little-endian bytes of every input and answer. The
+         native smoke walks the same 372 cases and pins the same digest. */
+      int mix(int hash, int value) {
+        var remaining = value & 0xffffffff;
+        var mixed = hash;
+        for (var byte = 0; byte < 4; byte++) {
+          mixed ^= remaining & 0xff;
+          mixed = (mixed * 16777619) & 0xffffffff;
+          remaining >>= 8;
+        }
+        return mixed;
+      }
+
+      const targets = ['a', 'b', 'z'];
+      final commands = LayerMove.values;
+      var digest = 2166136261;
+      var cases = 0;
+      for (var count = 0; count <= 4; count++) {
+        for (var bits = 0; bits < (1 << count); bits++) {
+          final ids = List<String>.generate(
+              count, (i) => (bits & (1 << i)) == 0 ? 'a' : 'b');
+          final snapshot = List<String>.of(ids);
+          for (var target = 0; target < targets.length; target++) {
+            for (var command = 0; command < commands.length; command++) {
+              final result = LayerOrder(ids)
+                  .move(targets[target], commands[command])
+                  .ids;
+              expect(ids, snapshot);
+              digest = mix(digest, count);
+              digest = mix(digest, bits);
+              digest = mix(digest, target);
+              digest = mix(digest, command);
+              digest = mix(digest, result.length);
+              for (final id in result) {
+                digest = mix(digest, id.codeUnitAt(0));
+              }
+              cases++;
+            }
+          }
+        }
+      }
+      expect(cases, 372);
+      expect(digest, 0xa8e04ee5);
+    });
+  });
 }
