@@ -84,3 +84,14 @@ assets/ocr/*.yml -text
 *.ttf -text
 *.b64 -text
 *.cipher -text
+
+# lot 653: the classes of the Godot socle walk the same law ( the
+# scenes, the scripts and the descriptor of the extension read
+# the same bytes on every machine of the band )
+*.gd text eol=lf
+*.gdextension text eol=lf
+*.godot text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
