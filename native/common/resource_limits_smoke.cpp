@@ -2,8 +2,10 @@
     */
 #include "resource_limits.h"
 #include "worker_measurement.h"
+#include "worker_timeouts.h"
 
 #include <cstdio>
+#include <limits>
 #include <string>
 
 namespace {
@@ -187,6 +189,36 @@ int main() {
   invalid = measurement;
   invalid.ram_mib = 0;
   Pin("unknown RAM is refused", !ValidateJobMeasurement(invalid, &error));
+
+  // Lot 656: the portable twin of worker_timeouts.dart pins every clock
+  // transition without changing the Dart production caller.
+  const std::int64_t mib = 1024 * 1024;
+  Pin("non-open requests keep the seventy second default",
+      RequestTimeoutOf("render").count() == 70 &&
+          RequestTimeoutOf("ping").count() == 70 &&
+          RequestTimeoutOf("").count() == 70 &&
+          RequestTimeoutOf("Open", mib).count() == 70 &&
+          RequestTimeoutOf("open ", mib).count() == 70 &&
+          RequestTimeoutOf("render", std::numeric_limits<std::int64_t>::max())
+                  .count() == 70);
+  Pin("the open clock clamps negative sizes and keeps its floor",
+      RequestTimeoutOf("open", -5).count() == 70 &&
+          RequestTimeoutOf("open", 0).count() == 70 &&
+          RequestTimeoutOf("open", mib - 1).count() == 70);
+  Pin("each whole mebibyte buys exactly one second",
+      RequestTimeoutOf("open", mib).count() == 71 &&
+          RequestTimeoutOf("open", mib + 1).count() == 71 &&
+          RequestTimeoutOf("open", 2 * mib - 1).count() == 71 &&
+          RequestTimeoutOf("open", 2 * mib).count() == 72 &&
+          RequestTimeoutOf("open", 100 * mib).count() == 170 &&
+          RequestTimeoutOf("open", 173 * mib).count() == 243);
+  Pin("the ten minute cap wins at every large size",
+      RequestTimeoutOf("open", 529 * mib).count() == 599 &&
+          RequestTimeoutOf("open", 530 * mib).count() == 600 &&
+          RequestTimeoutOf("open", 531 * mib).count() == 600 &&
+          RequestTimeoutOf("open", 5120 * mib).count() == 600 &&
+          RequestTimeoutOf("open", std::numeric_limits<std::int64_t>::max())
+                  .count() == 600);
 
   if (g_failures != 0) {
     std::fprintf(stderr, "resource limits smoke failed: %d pin(s)\n", g_failures);
