@@ -2827,12 +2827,14 @@ jobs:
           # lot 653: the VS generator dies in the debug-interpreter
           # probe of FindPython, the socle walks the single-config
           # Ninja of the vendor doc, debug and release answer two
-          # trees of their own
-          cmake -S . -B build\godot-socle\debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPython3_EXECUTABLE="$env:GODOT_PYTHON" 2>&1 | Tee-Object -FilePath $log -Append
+          # trees of their own. The plain redirect answers the
+          # truth, a Tee pipeline lies on $LASTEXITCODE under
+          # the powershell of the runner
+          cmake -S . -B build\godot-socle\debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPython3_EXECUTABLE="$env:GODOT_PYTHON" >> $log 2>&1
           $ec = $LASTEXITCODE
           Add-Content $log "cmake configure of debug answered $ec"
           if ($ec -ne 0) { Get-Content $log; exit 1 }
-          cmake -S . -B build\godot-socle\release -G Ninja -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$env:GODOT_PYTHON" 2>&1 | Tee-Object -FilePath $log -Append
+          cmake -S . -B build\godot-socle\release -G Ninja -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$env:GODOT_PYTHON" >> $log 2>&1
           $ec = $LASTEXITCODE
           Add-Content $log "cmake configure of release answered $ec"
           if ($ec -ne 0) { Get-Content $log; exit 1 }
@@ -2841,11 +2843,11 @@ jobs:
         run: |
           $log = 'godot-socle.txt'
           Add-Content $log '===== build of the extension ====='
-          cmake --build build\godot-socle\debug --target lestang_extension 2>&1 | Tee-Object -FilePath $log -Append
+          cmake --build build\godot-socle\debug --target lestang_extension >> $log 2>&1
           $ec = $LASTEXITCODE
           Add-Content $log "cmake build of debug answered $ec"
           if ($ec -ne 0) { Get-Content $log; exit 1 }
-          cmake --build build\godot-socle\release --target lestang_extension 2>&1 | Tee-Object -FilePath $log -Append
+          cmake --build build\godot-socle\release --target lestang_extension >> $log 2>&1
           $ec = $LASTEXITCODE
           Add-Content $log "cmake build of release answered $ec"
           if ($ec -ne 0) { Get-Content $log; exit 1 }
@@ -2876,6 +2878,13 @@ jobs:
             Get-Content $log
             exit 1
           }
+          # lot 653: the first import of a fresh tree crashes at the
+          # close of the session when the extension registers its
+          # class (godotengine/godot#123511), the pass only warms
+          # the caches of the dot godot, the second import answers
+          & $godot --headless --path godot --import >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "the first import answered $ec, the caches are warm"
           & $godot --headless --path godot --import >> $log 2>&1
           if ($LASTEXITCODE -ne 0) { Get-Content $log; exit 1 }
           & $godot --headless --path godot -s res://tests/socle_check.gd >> $log 2>&1
