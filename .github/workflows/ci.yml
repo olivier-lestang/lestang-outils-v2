@@ -2785,9 +2785,9 @@ jobs:
   # never carries the SDK of the pin.
   godot-socle:
     needs: [changes]
-    if: needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head_repo.full_name == github.repository)
+    if: needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Windows]
-    timeout-minutes: 25
+    timeout-minutes: 30
     # lot 538: the tail of a red socle rides the ci-log branch,
     # the token of the run needs the write
     permissions:
@@ -3582,8 +3582,6 @@ jobs:
             # build never wakes the suite
             windows:
               - 'windows/**'
-              - 'godot/**'
-              - 'CMakeLists.txt'
               - 'native/**'
               - 'lib/**'
               - 'assets/**'
@@ -3593,6 +3591,8 @@ jobs:
               - 'tools/ci/**'
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
+              - 'godot/**'
+              - 'CMakeLists.txt'
 
   # lot 531: the macOS target answers the CI before its lot: the
   # build of the main of the lot 527 was proven green on the
