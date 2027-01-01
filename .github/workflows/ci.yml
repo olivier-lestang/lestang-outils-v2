@@ -3196,6 +3196,8 @@ jobs:
           {
             echo "===== native-msvc.txt"
             tail -120 native-msvc.txt 2>/dev/null || true
+            echo "===== resource limits smoke (MSVC)"
+            tail -120 resource-limits-msvc.txt 2>/dev/null || true
             echo "===== PDF render contract smoke (MSVC)"
             tail -120 pdf-render-contract-msvc.txt 2>/dev/null || true
             echo "===== PDF render core smoke (MSVC)"
