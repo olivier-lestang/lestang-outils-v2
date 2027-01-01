@@ -4668,7 +4668,7 @@ void main() {
       expect(sandboxReadme, contains(
           'les workers image, OCR et reseau le gardent'));
       expect(script, contains('XPC_CHANNEL_PAGES_OK'));
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
@@ -4735,7 +4735,7 @@ void main() {
     test('the docs record the retirement', () {
       expect(adr, contains('Lot 612'));
       expect(adr, contains('The Dart cryptography twins leave the repository'));
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
@@ -4789,7 +4789,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -4829,7 +4829,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -4856,7 +4856,7 @@ void main() {
       expect(adr, contains('## Lot 616: the wall doubles for the 8K screens'));
       expect(adr, contains('the wall of 16384 pixels per side stays'));
       expect(ask, contains('the wall doubles for the 8K screens ( lot 616 )'));
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
@@ -4902,7 +4902,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -4925,7 +4925,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -4959,7 +4959,7 @@ void main() {
       expect(script, contains('/Fe:build\\libpdfc.dll'));
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5003,7 +5003,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5022,7 +5022,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5041,7 +5041,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5077,7 +5077,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5107,7 +5107,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5126,7 +5126,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -5195,7 +5195,7 @@ void main() {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
   });
 
@@ -6648,7 +6648,7 @@ void main() {
     test('the lot ceiling and the version walk', () {
       expect(ci, contains('311-649'));
       expect(ci, isNot(contains('311-647')));
-      expect(pubspec, contains('1.7.27+329'));
+      expect(pubspec, contains('1.7.27+330'));
     });
 
     test('the changes job asks the scopes of its pull request read', () {
