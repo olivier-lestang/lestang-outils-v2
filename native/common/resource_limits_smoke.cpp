@@ -1,5 +1,6 @@
 /* Deterministic smoke tests for the common resource-limit policy.
     */
+#include "pdf_tile_cache.h"
 #include "resource_limits.h"
 #include "respawn_policy.h"
 #include "worker_measurement.h"
@@ -255,10 +256,15 @@ int main() {
     for (int i = 0; i < 5; ++i) {
       windowed.RecordIncident(kT0 + 10 * i * 60 * kMicros);
     }
+    const auto at_forty =
+        windowed.IncidentCount(kT0 + 40 * 60 * kMicros);
+    const auto at_fifty =
+        windowed.IncidentCount(kT0 + 50 * 60 * kMicros);
+    const auto past_fifty =
+        windowed.IncidentCount(kT0 + 50 * 60 * kMicros + 1);
     Pin("the strict window prunes before counting",
-        !windowed.gave_up() &&
-            windowed.IncidentCount(kT0 + 40 * 60 * kMicros) == 2 &&
-            windowed.IncidentCount(kT0 + 50 * 60 * kMicros) == 0);
+        !windowed.gave_up() && at_forty == 2 && at_fifty == 1 &&
+            past_fifty == 0);
 
     RespawnPolicy boundary(kWindow, 5);
     boundary.RecordIncident(kT0);
@@ -354,6 +360,151 @@ int main() {
     }
     Pin("the portable respawn twin matches all 196740 scenarios",
         cases == 196740u && digest == 0xd7b7080eu);
+  }
+
+  {
+    using lestang::pdf_render::TileLru;
+    using lestang::pdf_render::TileBytes;
+    const auto size_of = [](TileLru& cache,
+                            const std::string& key) -> std::int64_t {
+      const auto* bytes = cache.Get(key);
+      return bytes == nullptr ? -1
+                              : static_cast<std::int64_t>(bytes->size());
+    };
+
+    TileLru eviction(300);
+    eviction.Put("a", TileBytes(100, 7));
+    eviction.Put("b", TileBytes(100, 7));
+    eviction.Put("c", TileBytes(100, 7));
+    eviction.Put("d", TileBytes(100, 7));
+    Pin("the tile LRU evicts the oldest tile first",
+        eviction.Length() == 3 && eviction.TotalBytes() == 300 &&
+            size_of(eviction, "a") == -1 && size_of(eviction, "b") == 100 &&
+            size_of(eviction, "c") == 100 && size_of(eviction, "d") == 100);
+
+    TileLru refreshed(200);
+    refreshed.Put("a", TileBytes(100, 7));
+    refreshed.Put("b", TileBytes(100, 7));
+    size_of(refreshed, "a");
+    refreshed.Put("c", TileBytes(100, 7));
+    Pin("a tile read refreshes its age",
+        size_of(refreshed, "b") == -1 && size_of(refreshed, "a") == 100 &&
+            size_of(refreshed, "c") == 100);
+
+    TileLru preserved(2);
+    preserved.Put("a", TileBytes(2, 7));
+    preserved.Put("a", TileBytes(3, 7));
+    Pin("an oversized replacement leaves the old value untouched",
+        preserved.Length() == 1 && preserved.TotalBytes() == 2 &&
+            size_of(preserved, "a") == 2);
+    TileLru zero(0);
+    zero.Put("a", TileBytes());
+    zero.Put("b", TileBytes(1, 7));
+    Pin("a zero budget accepts empty tiles and refuses nonempty ones",
+        zero.Length() == 1 && zero.TotalBytes() == 0 &&
+            size_of(zero, "a") == 0 && size_of(zero, "b") == -1);
+    TileLru negative(-1);
+    negative.Put("a", TileBytes());
+    Pin("a negative budget refuses every tile",
+        negative.Length() == 0 && negative.TotalBytes() == 0 &&
+            size_of(negative, "a") == -1);
+
+    TileLru replacement(3);
+    replacement.Put("a", TileBytes(2, 7));
+    replacement.Put("b", TileBytes(1, 7));
+    replacement.Put("a", TileBytes(1, 7));
+    std::vector<std::string> replacement_keys;
+    replacement.RemoveWhere([&](const std::string& key) {
+      replacement_keys.push_back(key);
+      return false;
+    });
+    Pin("a replacement pays its old bytes and rejuvenates its key",
+        replacement_keys == std::vector<std::string>{"b", "a"} &&
+            replacement.Length() == 2 && replacement.TotalBytes() == 2);
+    replacement.TrimTo(-1);
+    Pin("a negative trim empties the cache without a negative total",
+        replacement.Length() == 0 && replacement.TotalBytes() == 0);
+    replacement.Put("c", TileBytes(1, 7));
+    replacement.Clear();
+    Pin("clear empties the tile cache",
+        replacement.Length() == 0 && replacement.TotalBytes() == 0 &&
+            size_of(replacement, "c") == -1);
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix = [&digest](std::int64_t value) {
+      auto bits = static_cast<std::uint64_t>(value);
+      for (int byte = 0; byte < 8; ++byte) {
+        digest ^= bits & 0xffu;
+        digest *= 16777619u;
+        bits >>= 8;
+      }
+    };
+    const std::array<std::int64_t, 4> budgets{{-1, 0, 2, 3}};
+    const std::array<int, 4> put_a_sizes{{0, 1, 2, 4}};
+    const std::array<std::string, 3> tile_keys{{"a", "b", "c"}};
+    const std::array<std::int64_t, 3> trim_caps{{-1, 0, 1}};
+    for (std::size_t config_index = 0; config_index < budgets.size();
+         ++config_index) {
+      for (int length = 0; length <= 4; ++length) {
+        int combinations = 1;
+        for (int i = 0; i < length; ++i) combinations *= 16;
+        for (int code = 0; code < combinations; ++code) {
+          int cursor = code;
+          std::array<int, 4> ops{};
+          for (int i = 0; i < length; ++i) {
+            ops[i] = cursor % 16;
+            cursor /= 16;
+          }
+          TileLru cache(budgets[config_index]);
+          for (int i = 0; i < length; ++i) {
+            const int op = ops[i];
+            if (op <= 3) {
+              cache.Put("a", TileBytes(put_a_sizes[op], 7));
+            } else if (op <= 5) {
+              cache.Put("b", TileBytes(op == 4 ? 1 : 2, 7));
+            } else if (op <= 7) {
+              cache.Put("c", TileBytes(op == 6 ? 1 : 2, 7));
+            } else if (op <= 10) {
+              cache.Get(tile_keys[op - 8]);
+            } else if (op <= 13) {
+              cache.TrimTo(trim_caps[op - 11]);
+            } else if (op == 14) {
+              cache.RemoveWhere(
+                  [](const std::string& key) { return key == "a"; });
+            } else {
+              cache.Clear();
+            }
+          }
+
+          std::vector<std::string> keys;
+          cache.RemoveWhere([&](const std::string& key) {
+            keys.push_back(key);
+            return false;
+          });
+          const std::array<std::int64_t, 3> sizes{{
+              size_of(cache, "a"),
+              size_of(cache, "b"),
+              size_of(cache, "c"),
+          }};
+          mix(static_cast<std::int64_t>(config_index));
+          mix(length);
+          mix(code);
+          mix(static_cast<std::int64_t>(cache.Length()));
+          mix(cache.TotalBytes());
+          mix(static_cast<std::int64_t>(keys.size()));
+          for (const auto& key : keys) {
+            for (const unsigned char c : key) mix(c);
+          }
+          for (const auto size : sizes) mix(size);
+          mix(static_cast<std::int64_t>(cache.Length()));
+          mix(cache.TotalBytes());
+          ++cases;
+        }
+      }
+    }
+    Pin("the portable tile cache matches all 279620 scenarios",
+        cases == 279620u && digest == 0xca330481u);
   }
 
   if (g_failures != 0) {
