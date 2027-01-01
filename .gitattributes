@@ -39,9 +39,13 @@ assets/ocr/*.yml -text
 # moved the bytes of the xref walk of the signatures ), the
 # classes the tests READ and the classes the machines EXECUTE
 # walk the same law now, the binaries answer -text so no
-# checkout ever touches their bytes.
+# checkout ever touches their bytes. The audit of a fresh
+# worktree walks the last sleepers: the C of miniz walks LF
+# under its rule, the C# helper of the hang capture walks LF
+# with the rule of its class.
 *.c text eol=lf
 *.cc text eol=lf
+*.cs text eol=lf
 *.inc text eol=lf
 *.in text eol=lf
 *.sh text eol=lf

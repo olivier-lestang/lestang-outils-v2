@@ -6670,8 +6670,11 @@ void main() {
        as CRLF blobs under the very law of the lot 524. The
        attributes cover now every class the tests read and every
        class the machines execute, the binaries answer -text so
-       no checkout ever touches their bytes, and the two sleepers
-       walk LF. The ceiling pin walks to 311-649. */
+       no checkout ever touches their bytes, and the sleepers
+       walk LF: the audit of a fresh worktree walks the last
+       two, the C of miniz of the image road and the C# helper
+       of the hang capture answer the law with the rule of
+       their class. The ceiling pin walks to 311-649. */
     final law = File('.gitattributes').readAsStringSync();
     final fuzz =
         File('native/pdf_crypt/pdfc_inflate_fuzz.cpp').readAsStringSync();
@@ -6683,6 +6686,7 @@ void main() {
     test('the classes the tests read and the machines execute check out LF', () {
       expect(law, contains('*.c text eol=lf'));
       expect(law, contains('*.cc text eol=lf'));
+      expect(law, contains('*.cs text eol=lf'));
       expect(law, contains('*.inc text eol=lf'));
       expect(law, contains('*.sh text eol=lf'));
       expect(law, contains('*.swift text eol=lf'));
@@ -6701,6 +6705,15 @@ void main() {
     test('the two CRLF sleepers of the crypt core walk LF', () {
       expect(fuzz, isNot(contains('\r')));
       expect(profile, isNot(contains('\r')));
+    });
+
+    test('the audit walks the last two sleepers of the law', () {
+      final miniz = File('native/image_convert/internal/imgc_miniz.c')
+          .readAsStringSync();
+      final helper =
+          File('tools/ocr_diag/capture_hang_native.cs').readAsStringSync();
+      expect(miniz, isNot(contains('\r')));
+      expect(helper, isNot(contains('\r')));
     });
 
     test('the lot ceiling and the version walk', () {
