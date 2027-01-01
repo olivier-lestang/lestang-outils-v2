@@ -255,10 +255,15 @@ int main() {
     for (int i = 0; i < 5; ++i) {
       windowed.RecordIncident(kT0 + 10 * i * 60 * kMicros);
     }
+    const auto at_forty =
+        windowed.IncidentCount(kT0 + 40 * 60 * kMicros);
+    const auto at_fifty =
+        windowed.IncidentCount(kT0 + 50 * 60 * kMicros);
+    const auto past_fifty =
+        windowed.IncidentCount(kT0 + 50 * 60 * kMicros + 1);
     Pin("the strict window prunes before counting",
-        !windowed.gave_up() &&
-            windowed.IncidentCount(kT0 + 40 * 60 * kMicros) == 2 &&
-            windowed.IncidentCount(kT0 + 50 * 60 * kMicros) == 0);
+        !windowed.gave_up() && at_forty == 2 && at_fifty == 1 &&
+            past_fifty == 0);
 
     RespawnPolicy boundary(kWindow, 5);
     boundary.RecordIncident(kT0);
