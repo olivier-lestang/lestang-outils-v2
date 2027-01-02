@@ -611,7 +611,7 @@ int main() {
                         {"other", UnionValue{true, 0}},
                         {"flutter.c", UnionValue{false, 3}},
                     });
-    const auto removed = ApplyUnionChange(disk, "flutter.a", std::nullopt);
+    const auto removed = ApplyUnionChange(disk, "flutter.a", std::optional<UnionValue>{});
     Pin("a null union change removes only its key",
         removed == UnionMap<UnionValue>{{"other", UnionValue{true, 0}}} &&
             removed.front().value.is_null);
