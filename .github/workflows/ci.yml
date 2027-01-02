@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-669.
+    # The ceiling of the living comment is 311-670.
     branches:
       - main
       - pdf-162
@@ -3901,6 +3901,80 @@ jobs:
           if [ -n "$route" ]; then
             echo "The hand of the operator walks the bands to ${route}." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  nexus-smoke:
+    # lot 670: the smoke job proves the optional Nexus raw repository
+    # without changing the heartbeat routing of the other jobs.
+    needs: [changes, runners]
+    if: vars.CI_MACOS != 'false' && needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Create the smoke artifact and its SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/nexus-smoke"
+          mkdir -p "$work"
+          cd "$work"
+          printf 'lot 670 Nexus smoke\n' > payload.txt
+          shasum -a 256 payload.txt > payload.txt.sha256
+      - name: Publish the smoke artifact to Nexus
+        id: nexus
+        if: runner.environment == 'self-hosted' && vars.NEXUS_URL != ''
+        continue-on-error: true
+        shell: bash
+        env:
+          NEXUS_URL: ${{ vars.NEXUS_URL }}
+          NEXUS_USERNAME: ${{ vars.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${NEXUS_URL:?Set the NEXUS_URL repository variable}"
+          : "${NEXUS_USERNAME:?Set the NEXUS_USERNAME repository variable}"
+          : "${NEXUS_PASSWORD:?Set the NEXUS_PASSWORD Actions secret}"
+          base="${NEXUS_URL%/}/repository/lestang-artifacts/lot-670-smoke/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cd "$RUNNER_TEMP/nexus-smoke"
+          curl --fail --show-error --silent \
+            --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+            --upload-file payload.txt "$base/payload.txt"
+          curl --fail --show-error --silent \
+            --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+            --upload-file payload.txt.sha256 "$base/payload.txt.sha256"
+      - name: Verify the Nexus smoke artifact
+        id: nexus_verify
+        if: runner.environment == 'self-hosted' && vars.NEXUS_URL != '' && steps.nexus.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        env:
+          NEXUS_URL: ${{ vars.NEXUS_URL }}
+          NEXUS_USERNAME: ${{ vars.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${NEXUS_URL:?Set the NEXUS_URL repository variable}"
+          : "${NEXUS_USERNAME:?Set the NEXUS_USERNAME repository variable}"
+          : "${NEXUS_PASSWORD:?Set the NEXUS_PASSWORD Actions secret}"
+          base="${NEXUS_URL%/}/repository/lestang-artifacts/lot-670-smoke/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          verify="$RUNNER_TEMP/nexus-smoke/verify"
+          mkdir -p "$verify"
+          curl --fail --show-error --silent \
+            --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+            --output "$verify/payload.txt" "$base/payload.txt"
+          curl --fail --show-error --silent \
+            --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+            --output "$verify/payload.txt.sha256" "$base/payload.txt.sha256"
+          cd "$verify"
+          shasum -a 256 -c payload.txt.sha256
+      - name: Upload the GitHub fallback artifact
+        if: vars.NEXUS_URL == '' || runner.environment == 'github-hosted' || steps.nexus.outcome == 'failure' || steps.nexus_verify.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nexus-smoke/
+          if-no-files-found: error
 
   macos-build:
     needs: [changes, runners]
