@@ -1,5 +1,6 @@
 /* Deterministic smoke tests for the common resource-limit policy.
     */
+#include "machine_profile.h"
 #include "pdf_tile_cache.h"
 #include "prefs_union.h"
 #include "resource_limits.h"
@@ -9,9 +10,11 @@
 #include "worker_timeouts.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <string>
@@ -738,6 +741,254 @@ int main() {
 
     Pin("the portable prefs union matches all 8525 scenarios",
         cases == 8525u && digest == 0x40beab6eu);
+  }
+
+  {
+    using lestang::profile::BudgetsFor;
+    using lestang::profile::CopyBudgetsWith;
+    using lestang::profile::MachineTier;
+    using lestang::profile::MachineTierOf;
+    using lestang::profile::OverviewScaleOf;
+    using lestang::profile::PowerBudgets;
+    using lestang::profile::TileBudgetFor;
+    using lestang::profile::TileBudgetUnderPressure;
+
+    constexpr std::int64_t profile_mib = 1024 * 1024;
+    constexpr std::int64_t profile_gib = 1024 * profile_mib;
+    Pin("the machine profile keeps its tier and tile thresholds",
+        MachineTierOf(4095, 8) == MachineTier::low &&
+        MachineTierOf(std::nullopt, 2) == MachineTier::low &&
+        MachineTierOf(8192, 4) == MachineTier::standard &&
+        MachineTierOf(16384, 4) == MachineTier::high &&
+        TileBudgetFor(6143) == 64 * profile_mib &&
+        TileBudgetFor(6144) == 128 * profile_mib &&
+        TileBudgetFor(std::nullopt) == 96 * profile_mib);
+    const PowerBudgets low_budget = BudgetsFor(MachineTier::low, 2048, 3);
+    Pin("the low budget caps the pool and skips prefetch",
+        low_budget == PowerBudgets{2, 64 * profile_mib, false} &&
+        CopyBudgetsWith(low_budget, std::nullopt, 123, std::nullopt) ==
+            PowerBudgets{2, 123, false});
+    Pin("the overview keeps a fitting scale and the pressure line is strict",
+        OverviewScaleOf(595, 842, 2.0,
+                        lestang::profile::kOverviewTilePixels) == 2.0 &&
+        TileBudgetUnderPressure(200 * profile_mib, profile_gib,
+                                10 * profile_gib) == 200 * profile_mib &&
+        TileBudgetUnderPressure(200 * profile_mib + 1, profile_gib,
+                                10 * profile_gib + 1) == 100 * profile_mib);
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix_byte = [&digest](std::uint32_t value) {
+      digest ^= value;
+      digest *= 16777619u;
+    };
+    const auto mix_i64 = [&](std::int64_t value) {
+      auto bits = static_cast<std::uint64_t>(value);
+      for (int byte = 0; byte < 8; ++byte) {
+        mix_byte(bits & 0xffu);
+        bits >>= 8;
+      }
+    };
+    const auto mix_double = [&](double value) {
+      if (std::isnan(value)) {
+        mix_byte(0u);
+        return;
+      }
+      if (value == std::numeric_limits<double>::infinity()) {
+        mix_byte(1u);
+        return;
+      }
+      if (value == -std::numeric_limits<double>::infinity()) {
+        mix_byte(2u);
+        return;
+      }
+      mix_byte(3u);
+      std::uint64_t bits = 0;
+      static_assert(sizeof(bits) == sizeof(value), "double must be 64 bits");
+      std::memcpy(&bits, &value, sizeof(bits));
+      for (int byte = 0; byte < 8; ++byte) {
+        mix_byte(bits & 0xffu);
+        bits >>= 8;
+      }
+    };
+    const auto mix_optional_i64 = [&](const std::optional<std::int64_t>& value) {
+      if (!value.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_i64(*value);
+      }
+    };
+    const auto mix_optional_bool = [&](const std::optional<bool>& value) {
+      if (!value.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_byte(*value ? 1u : 0u);
+      }
+    };
+    const auto mix_budgets = [&](const PowerBudgets& value) {
+      mix_i64(value.pool_size);
+      mix_i64(value.tile_budget_bytes);
+      mix_byte(value.prefetch ? 1u : 0u);
+    };
+
+    const std::array<std::optional<std::int64_t>, 8> ram_values{{
+        std::nullopt, -1, 4095, 4096, 16383, 16384, 6144, 12288,
+    }};
+    const std::array<std::optional<std::int64_t>, 8> tile_values{{
+        std::nullopt, -1, 6143, 6144, 12287, 12288, 16383, 16384,
+    }};
+    const std::array<std::int64_t, 8> core_values{{
+        -2, 0, 1, 2, 3, 7, 8, 16,
+    }};
+    const std::array<std::int64_t, 7> pool_values{{
+        -2, 0, 1, 2, 3, 4, 8,
+    }};
+    const std::array<MachineTier, 3> tiers{{
+        MachineTier::low, MachineTier::standard, MachineTier::high,
+    }};
+
+    for (const auto ram : ram_values) {
+      for (const auto cores : core_values) {
+        const auto output = MachineTierOf(ram, cores);
+        mix_byte(1u);
+        mix_optional_i64(ram);
+        mix_i64(cores);
+        mix_byte(static_cast<std::uint32_t>(output));
+        ++cases;
+      }
+    }
+    for (const auto ram : tile_values) {
+      const auto output = TileBudgetFor(ram);
+      mix_byte(2u);
+      mix_optional_i64(ram);
+      mix_i64(output);
+      ++cases;
+    }
+
+    struct CopyOperation {
+      std::optional<std::int64_t> pool;
+      std::optional<std::int64_t> tile;
+      std::optional<bool> prefetch;
+    };
+    const std::array<CopyOperation, 5> copy_operations{{
+        {std::nullopt, std::nullopt, std::nullopt},
+        {-7, std::nullopt, std::nullopt},
+        {std::nullopt, 123, std::nullopt},
+        {std::nullopt, std::nullopt, false},
+        {9, 456, true},
+    }};
+    for (const auto tier : tiers) {
+      for (const auto ram : ram_values) {
+        for (const auto pool : pool_values) {
+          const auto base = BudgetsFor(tier, ram, pool);
+          mix_byte(3u);
+          mix_byte(static_cast<std::uint32_t>(tier));
+          mix_optional_i64(ram);
+          mix_i64(pool);
+          mix_budgets(base);
+          ++cases;
+          for (const auto& operation : copy_operations) {
+            const auto output = CopyBudgetsWith(
+                base, operation.pool, operation.tile, operation.prefetch);
+            mix_byte(4u);
+            mix_budgets(base);
+            mix_optional_i64(operation.pool);
+            mix_optional_i64(operation.tile);
+            mix_optional_bool(operation.prefetch);
+            mix_budgets(output);
+            ++cases;
+          }
+        }
+      }
+    }
+
+    const std::array<std::int64_t, 9> pressure_budgets{{
+        -3, -1, 0, 1, 32 * profile_mib - 1, 32 * profile_mib,
+        32 * profile_mib + 1, 200 * profile_mib,
+        std::numeric_limits<std::int64_t>::max(),
+    }};
+    const std::array<std::optional<std::int64_t>, 9> pressure_available{{
+        std::nullopt, -1, 0, profile_gib - 1, profile_gib, profile_gib + 1,
+        2 * profile_gib, 8 * profile_gib,
+        std::numeric_limits<std::int64_t>::max(),
+    }};
+    const std::array<std::optional<std::int64_t>, 6> pressure_total{{
+        std::nullopt, -1, 0, 1, 16 * profile_gib,
+        std::numeric_limits<std::int64_t>::max(),
+    }};
+    for (const auto budget : pressure_budgets) {
+      for (const auto available : pressure_available) {
+        for (const auto total : pressure_total) {
+          const auto output = TileBudgetUnderPressure(budget, available, total);
+          mix_byte(5u);
+          mix_i64(budget);
+          mix_optional_i64(available);
+          mix_optional_i64(total);
+          mix_i64(output);
+          ++cases;
+        }
+      }
+    }
+    struct PressurePair {
+      std::int64_t available;
+      std::int64_t total;
+    };
+    const std::array<PressurePair, 6> directed_pressure{{
+        {1717986917, 16 * profile_gib},
+        {1717986918, 16 * profile_gib},
+        {1717986919, 16 * profile_gib},
+        {profile_gib, 10 * profile_gib},
+        {profile_gib, 10 * profile_gib + 1},
+        {profile_gib, 10 * profile_gib - 1},
+    }};
+    const std::array<std::int64_t, 2> directed_budgets{{
+        200 * profile_mib, 200 * profile_mib + 1,
+    }};
+    for (const auto budget : directed_budgets) {
+      for (const auto& pair : directed_pressure) {
+        const auto output = TileBudgetUnderPressure(
+            budget, pair.available, pair.total);
+        mix_byte(5u);
+        mix_i64(budget);
+        mix_optional_i64(pair.available);
+        mix_optional_i64(pair.total);
+        mix_i64(output);
+        ++cases;
+      }
+    }
+
+    const auto infinity = std::numeric_limits<double>::infinity();
+    const auto nan = std::numeric_limits<double>::quiet_NaN();
+    const std::array<double, 9> dim_values{{
+        -infinity, -1.0, -0.0, 0.0, 1.0, 595.0, 20000.0, infinity, nan,
+    }};
+    const std::array<double, 9> scale_values{{
+        -infinity, -1.0, -0.0, 0.0, 0.5, 1.0, 2.0, infinity, nan,
+    }};
+    const std::array<std::int64_t, 6> overview_budgets{{
+        -1, 0, 1, 4 * profile_mib, 16 * profile_mib, 1024 * profile_mib,
+    }};
+    for (const auto width : dim_values) {
+      for (const auto height : dim_values) {
+        for (const auto scale : scale_values) {
+          for (const auto budget : overview_budgets) {
+            const auto output = OverviewScaleOf(width, height, scale, budget);
+            mix_byte(6u);
+            mix_double(width);
+            mix_double(height);
+            mix_double(scale);
+            mix_i64(budget);
+            mix_double(output);
+            ++cases;
+          }
+        }
+      }
+    }
+
+    Pin("the portable machine profile matches all 5952 scenarios",
+        cases == 5952u && digest == 0xda4ff092u);
   }
 
   if (g_failures != 0) {
