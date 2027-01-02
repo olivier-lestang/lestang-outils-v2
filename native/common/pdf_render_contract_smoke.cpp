@@ -4,6 +4,7 @@
 #include "pdf_file_names.h"
 #include "pdf_pool_policy.h"
 #include "pdf_render_contract.h"
+#include "pixel_snap.h"
 #include "signature_status.h"
 
 #include <algorithm>
@@ -44,6 +45,9 @@ using lestang::pdf_render::RenderError;
 using lestang::pdf_render::TileDescriptor;
 using lestang::pdf_render::ValidateTileBuffer;
 using lestang::pdf_render::ValidateTransportBytes;
+using lestang::pdf_render::HairlineOf;
+using lestang::pdf_render::SnapPx;
+using lestang::pdf_render::SnappedInkHeight;
 using lestang::pdf_editor::ByteRange;
 using lestang::pdf_editor::ByteRangeCoversAll;
 using lestang::pdf_editor::NeedsIncrementalSave;
@@ -719,6 +723,143 @@ bool TestPdfFileNameDigest() {
              cases == 137280u && digest == 0x308802e7u);
 }
 
+std::uint32_t MixPixelByte(std::uint32_t hash, std::uint32_t value) {
+  return (hash ^ value) * 16777619u;
+}
+
+std::uint32_t MixPixelDouble(std::uint32_t hash, double value) {
+  if (std::isnan(value)) return MixPixelByte(hash, 0u);
+  if (std::isinf(value)) {
+    return MixPixelByte(hash, std::signbit(value) ? 2u : 1u);
+  }
+  hash = MixPixelByte(hash, 3u);
+  std::uint64_t bits = 0;
+  static_assert(sizeof(bits) == sizeof(value), "unexpected double size");
+  static_assert(std::numeric_limits<double>::is_iec559,
+                "pixel parity requires IEEE-754 doubles");
+  std::memcpy(&bits, &value, sizeof(bits));
+  for (int byte = 0; byte < 8; ++byte) {
+    hash = MixPixelByte(
+        hash, static_cast<std::uint32_t>((bits >> (byte * 8)) & 0xffu));
+  }
+  return hash;
+}
+
+std::uint32_t MixPixelReport(std::uint32_t hash, int tag, double left,
+                             double right, double output) {
+  hash = MixPixelByte(hash, static_cast<std::uint32_t>(tag));
+  hash = MixPixelDouble(hash, left);
+  hash = MixPixelDouble(hash, right);
+  hash = MixPixelDouble(hash, output);
+  return MixPixelByte(hash, 0u);
+}
+
+bool TestPixelSnapExamples() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  bool ok = Pin("pixel snap rounds halfway cases away from zero",
+                SnapPx(12.5, 1.0) == 13.0 &&
+                    SnapPx(-12.5, 1.0) == -13.0 &&
+                    SnappedInkHeight(11.0, 1.0) == 12.0 / 11.0 &&
+                    lestang::pdf_render::kInkCenteredHeight == 1.125);
+  ok = Pin("invalid pixel ratios return the logical value untouched",
+           SnapPx(12.0, 0.0) == 12.0 && SnapPx(12.0, -0.0) == 12.0 &&
+               SnapPx(12.0, -1.0) == 12.0 &&
+               SnapPx(12.0, nan) == 12.0 &&
+               SnapPx(12.0, inf) == 12.0) &&
+       ok;
+  ok = Pin("pixel snap preserves signed zero and hairline infinities",
+           std::signbit(SnapPx(-0.0, 1.0)) &&
+               std::isinf(HairlineOf(0.0)) &&
+               !std::signbit(HairlineOf(0.0)) &&
+               std::isinf(HairlineOf(-0.0)) &&
+               std::signbit(HairlineOf(-0.0))) &&
+       ok;
+  return ok;
+}
+
+bool TestPixelSnapDigest() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  std::uint32_t digest = 2166136261u;
+  std::uint64_t cases = 0;
+  const auto mix_report = [&](int tag, double left, double right,
+                              double output) {
+    digest = MixPixelReport(digest, tag, left, right, output);
+    ++cases;
+  };
+
+  const double snap_fixed[24][2] = {
+      {12.375, 1.0},
+      {12.5, 1.0},
+      {-12.5, 1.0},
+      {12.25, 2.0},
+      {12.26, 2.0},
+      {9.6, 1.25},
+      {10.0, 1.25},
+      {10.1, 1.25},
+      {0.49, 1.0},
+      {0.5, 1.0},
+      {-0.5, 1.0},
+      {-0.49, 1.0},
+      {1e20, 1.5},
+      {1e-20, 1.5},
+      {-0.0, 1.0},
+      {12.0, 0.0},
+      {12.0, -1.0},
+      {12.0, nan},
+      {12.0, inf},
+      {12.0, -inf},
+      {12.0, -0.0},
+      {nan, 1.0},
+      {inf, 1.0},
+      {-inf, 1.0},
+  };
+  for (const auto& pair : snap_fixed) {
+    mix_report(0, pair[0], pair[1], SnapPx(pair[0], pair[1]));
+  }
+  for (int i = -160; i <= 160; ++i) {
+    for (int j = 1; j <= 32; ++j) {
+      const double logical = static_cast<double>(i) / 8.0;
+      const double dpr = static_cast<double>(j) / 8.0;
+      mix_report(0, logical, dpr, SnapPx(logical, dpr));
+    }
+  }
+
+  const double ink_fixed[13][2] = {
+      {11.0, 1.0}, {11.0, 1.5}, {10.0, 1.25}, {12.0, 2.0},
+      {11.0, 0.0}, {11.0, -1.0}, {11.0, nan},  {11.0, inf},
+      {0.0, 1.0},  {-0.0, 1.0},  {nan, 1.0},   {inf, 1.0},
+      {-inf, 1.0},
+  };
+  for (const auto& pair : ink_fixed) {
+    mix_report(1, pair[0], pair[1], SnappedInkHeight(pair[0], pair[1]));
+  }
+  const double ink_sizes[6] = {10.0, 11.0, 12.0, 13.0, 15.0, 16.0};
+  for (const double size : ink_sizes) {
+    for (int j = 1; j <= 32; ++j) {
+      const double dpr = static_cast<double>(j) / 8.0;
+      mix_report(1, size, dpr, SnappedInkHeight(size, dpr));
+    }
+  }
+
+  const double hair_fixed[9] = {1.0, 1.5, 2.0, 0.0, -0.0,
+                                -1.0, nan, inf, -inf};
+  for (const double dpr : hair_fixed) {
+    mix_report(2, dpr, 0.0, HairlineOf(dpr));
+  }
+  for (int j = 1; j <= 32; ++j) {
+    const double dpr = static_cast<double>(j) / 8.0;
+    mix_report(2, dpr, 0.0, HairlineOf(dpr));
+  }
+
+  std::printf("pixel snap parity cases=%llu digest=%08x\n",
+              static_cast<unsigned long long>(cases),
+              static_cast<unsigned int>(digest));
+  return Pin("the portable pixel snap matches all 10542 scenarios",
+             cases == 10542u && digest == 0xf777f53au);
+}
+
 }  // namespace
 
 int main() {
@@ -735,10 +876,13 @@ int main() {
   const bool signature_digest = TestSignatureDigest();
   const bool file_name_examples = TestPdfFileNameExamples();
   const bool file_name_digest = TestPdfFileNameDigest();
+  const bool pixel_examples = TestPixelSnapExamples();
+  const bool pixel_digest = TestPixelSnapDigest();
   const bool ok = descriptors && crops && bytes && pool_examples &&
                   pool_digest && layer_examples && layer_digest &&
                   signature_examples && signature_digest &&
-                  file_name_examples && file_name_digest;
+                  file_name_examples && file_name_digest &&
+                  pixel_examples && pixel_digest;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
