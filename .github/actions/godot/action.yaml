@@ -10,7 +10,7 @@ inputs:
     required: false
     default: "false"
   cache-path:
-    description: Optional SDK cache path with a :tag: placeholder
+    description: Optional SDK cache path with a tag placeholder
     required: false
     default: ""
 outputs:
