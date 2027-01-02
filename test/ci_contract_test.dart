@@ -7647,6 +7647,9 @@ void main() {
       expect(setup, contains('GODOT_EXE'));
       expect(setup.indexOf('markerValid') < setup.indexOf('Invoke-WebRequest'), isTrue);
       expect(setup, contains(r'C:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe'));
+      final restored = setup.split(r'if (Test-Path -LiteralPath $cachePath) {')[1].split(r'$godot = $null')[0];
+      expect(restored, contains("-Filter '*console*.exe'"));
+      expect(restored.indexOf("-Filter '*console*.exe'") < restored.indexOf("-Filter '*.exe'"), isTrue);
     });
 
     test('the lot ceiling and the version walk to 671', () {

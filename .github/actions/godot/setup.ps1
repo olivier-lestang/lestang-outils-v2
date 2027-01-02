@@ -26,8 +26,12 @@ if (-not $cachePath -or -not $versionString -or -not $tag -or -not $sha) {
 $cached = $null
 $markerValid = $false
 if (Test-Path -LiteralPath $cachePath) {
-  $cached = Get-ChildItem -LiteralPath $cachePath -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+  $cached = Get-ChildItem -LiteralPath $cachePath -Recurse -Filter '*console*.exe' -ErrorAction SilentlyContinue |
     Select-Object -First 1
+  if ($null -eq $cached) {
+    $cached = Get-ChildItem -LiteralPath $cachePath -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+      Select-Object -First 1
+  }
   if (Test-Path -LiteralPath $marker) {
     $markerText = Get-Content -Raw -LiteralPath $marker
     $markerVersion = [regex]::Match($markerText, '"version_string":\s*"([^"]+)"').Groups[1].Value
