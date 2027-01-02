@@ -4570,8 +4570,9 @@ jobs:
           set -euo pipefail
           locate_tool() {
             tool="$1"
+            located_tool=""
             if candidate=$(command -v "$tool" 2>/dev/null); then
-              printf '%s\n' "$candidate"
+              located_tool="$candidate"
               return 0
             fi
             for candidate in \
@@ -4582,17 +4583,22 @@ jobs:
               "/Applications/CMake.app/Contents/bin/$tool"
             do
               if [ -x "$candidate" ]; then
-                printf '%s\n' "$candidate"
+                located_tool="$candidate"
                 return 0
               fi
             done
-            echo "::error::Required tool $tool was not found on this macOS runner. Install it on the self-hosted agent or route the job to macos-latest; no package was installed by CI."
+            echo "::error title=Missing native tool::Required tool $tool was not found on this macOS runner. Install it on the self-hosted agent or route the job to macos-latest; no package was installed by CI."
+            echo "Missing required native tool: $tool" >> "$GITHUB_STEP_SUMMARY"
             return 1
           }
-          cmake_bin=$(locate_tool cmake)
-          ctest_bin=$(locate_tool ctest)
-          python_bin=$(locate_tool python3)
-          make_bin=$(locate_tool make)
+          locate_tool cmake
+          cmake_bin="$located_tool"
+          locate_tool ctest
+          ctest_bin="$located_tool"
+          locate_tool python3
+          python_bin="$located_tool"
+          locate_tool make
+          make_bin="$located_tool"
           {
             echo "CMAKE_BIN=$cmake_bin"
             echo "CTEST_BIN=$ctest_bin"
