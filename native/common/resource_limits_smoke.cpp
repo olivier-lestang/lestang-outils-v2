@@ -2,6 +2,7 @@
     */
 #include "machine_profile.h"
 #include "pdf_tile_cache.h"
+#include "power_parsers.h"
 #include "prefs_union.h"
 #include "resource_limits.h"
 #include "respawn_policy.h"
@@ -1116,6 +1117,265 @@ int main() {
 
     Pin("the portable security log path matches all 4620 scenarios",
         cases == 4620u && digest == 0x185c4f20u);
+  }
+
+  {
+    using lestang::power::BatteryInfo;
+    using lestang::power::BatteryMapInput;
+    using lestang::power::ParseBatteryMap;
+    using lestang::power::ParsePmsetBatt;
+    using lestang::power::ParsePmsetPercent;
+    using lestang::power::ParseSysCapacity;
+    using lestang::power::ParseSysStatus;
+    using lestang::power::ParseWinChargeRemaining;
+    using lestang::power::ParseWinPowerLine;
+    using lestang::power::PowerSource;
+
+    const auto unicode_status = ParseSysStatus(
+        "\xE2\x80\x83" "Discharging" "\xE2\x80\x83");
+    const auto capacity_hex = ParseSysCapacity("0x50");
+    const auto capacity_upper_hex = ParseSysCapacity("0X64");
+    const auto first_percent = ParsePmsetPercent("101% then 50%");
+    const auto first_charge = ParseWinChargeRemaining("\n92\nOffline");
+    const auto valid_battery = ParseBatteryMap(BatteryMapInput{true, 45, false});
+    const auto invalid_battery = ParseBatteryMap(BatteryMapInput{true, 101, true});
+    Pin("the portable power parsers preserve directed Dart semantics",
+        unicode_status == PowerSource::battery &&
+        ParsePmsetBatt("Battery Power + AC Power") == PowerSource::mains &&
+        ParseWinPowerLine("Offline Online") == PowerSource::mains &&
+        capacity_hex.value_or(-1) == 80 &&
+        capacity_upper_hex.value_or(-1) == 100 &&
+        !first_percent.has_value() && first_charge.value_or(-1) == 92 &&
+        valid_battery.has_value() && valid_battery->level == 45 &&
+        !valid_battery->charging && !invalid_battery.has_value());
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix_byte = [&digest](std::uint32_t value) {
+      digest ^= value;
+      digest *= 16777619u;
+    };
+    const auto mix_u64 = [&](std::uint64_t value) {
+      for (int index = 0; index < 8; ++index) {
+        mix_byte(value & 0xffu);
+        value >>= 8;
+      }
+    };
+    const auto mix_string = [&](const std::string& value) {
+      mix_u64(value.size());
+      for (const unsigned char byte : value) mix_byte(byte);
+    };
+    const auto mix_optional_int = [&](const std::optional<int>& value) {
+      if (!value.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_byte(*value < 0 ? 1u : 0u);
+        const auto magnitude = *value < 0
+                                   ? -static_cast<std::int64_t>(*value)
+                                   : static_cast<std::int64_t>(*value);
+        mix_u64(static_cast<std::uint64_t>(magnitude));
+      }
+    };
+    const auto mix_optional_bool = [&](const std::optional<bool>& value) {
+      if (!value.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_byte(*value ? 1u : 0u);
+      }
+    };
+    const auto mix_source = [&](PowerSource value) {
+      mix_byte(value == PowerSource::battery
+                   ? 1u
+                   : value == PowerSource::mains ? 2u : 3u);
+    };
+    const auto mix_battery = [&](const std::optional<BatteryInfo>& value) {
+      if (!value.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_u64(static_cast<std::uint64_t>(value->level));
+        mix_byte(value->charging ? 1u : 0u);
+      }
+    };
+
+    const std::array<std::string, 4> status_leading{{
+        "", " ", "\t", "\xC2\xA0",
+    }};
+    const std::array<std::string, 8> status_core{{
+        "", "Discharging", "discharging", "Charging", "Full",
+        "Not charging", "Discharging ", " Discharging",
+    }};
+    const std::array<std::string, 4> status_suffix{{
+        "", "\n", "\r\n", "\xEF\xBB\xBF",
+    }};
+    for (const auto& leading : status_leading) {
+      for (const auto& core : status_core) {
+        for (const auto& suffix : status_suffix) {
+          const auto value = leading + core + suffix;
+          mix_byte(1u);
+          mix_string(value);
+          mix_source(ParseSysStatus(value));
+          ++cases;
+        }
+      }
+    }
+
+    const std::array<std::string, 4> pmset_prefix{{
+        "", "Now drawing from '", "AC Power and ", "\xC3\xA9",
+    }};
+    const std::array<std::string, 5> pmset_ac{{
+        "", "AC Power", "ac power", "XAC PowerY", "AC  Power",
+    }};
+    const std::array<std::string, 5> pmset_battery{{
+        "", "Battery Power", "battery power", "XBattery PowerY",
+        "Battery  Power",
+    }};
+    const std::array<std::string, 2> pmset_suffix{{"", "\n"}};
+    for (const auto& prefix : pmset_prefix) {
+      for (const auto& ac : pmset_ac) {
+        for (const auto& battery : pmset_battery) {
+          for (const auto& suffix : pmset_suffix) {
+            const auto value = prefix + ac + "|" + battery + suffix;
+            mix_byte(2u);
+            mix_string(value);
+            mix_source(ParsePmsetBatt(value));
+            ++cases;
+          }
+        }
+      }
+    }
+
+    const std::array<std::string, 4> win_leading{{
+        "", " ", "\t", "\xC2\xA0",
+    }};
+    const std::array<std::string, 5> win_online{{
+        "", "Online", "Offline", "Online Offline", "online",
+    }};
+    const std::array<std::string, 5> win_offline{{
+        "", "Offline", "XOfflineY", "Offline Online", "offline",
+    }};
+    const std::array<std::string, 2> win_suffix{{"", "\r\n"}};
+    for (const auto& leading : win_leading) {
+      for (const auto& online : win_online) {
+        for (const auto& offline : win_offline) {
+          for (const auto& suffix : win_suffix) {
+            const auto value = leading + online + "|" + offline + suffix;
+            mix_byte(3u);
+            mix_string(value);
+            mix_source(ParseWinPowerLine(value));
+            ++cases;
+          }
+        }
+      }
+    }
+
+    const std::array<std::string, 4> cap_leading{{
+        "", " ", "\t", "\xC2\xA0",
+    }};
+    const std::array<std::string, 12> cap_number{{
+        "", "0", "00", "5", "+5", "-0", "-1", "100", "101",
+        "0x50", "0X64", "1.0",
+    }};
+    const std::array<std::string, 4> cap_trailing{{
+        "", "\n", " ", "\xEF\xBB\xBF",
+    }};
+    const std::array<std::string, 3> cap_tail{{"", "abc", "%"}};
+    for (const auto& leading : cap_leading) {
+      for (const auto& number : cap_number) {
+        for (const auto& trailing : cap_trailing) {
+          for (const auto& tail : cap_tail) {
+            const auto value = leading + number + trailing + tail;
+            mix_byte(4u);
+            mix_string(value);
+            mix_optional_int(ParseSysCapacity(value));
+            ++cases;
+          }
+        }
+      }
+    }
+
+    const std::array<std::string, 4> percent_prefix{{
+        "", "Battery", "\xC3\xA9", "1",
+    }};
+    const std::array<std::string, 10> percent_number{{
+        "", "0", "5", "49", "100", "101", "0005", "1f",
+        "\xEF\xBC\x91\xEF\xBC\x92", "999999999999999999999",
+    }};
+    const std::array<std::string, 3> percent_separator{{"%", " %", "x%"}};
+    const std::array<std::string, 3> percent_suffix{{
+        "", " remaining", "% 50%",
+    }};
+    for (const auto& prefix : percent_prefix) {
+      for (const auto& number : percent_number) {
+        for (const auto& separator : percent_separator) {
+          for (const auto& suffix : percent_suffix) {
+            const auto value = prefix + number + separator + suffix;
+            mix_byte(5u);
+            mix_string(value);
+            mix_optional_int(ParsePmsetPercent(value));
+            ++cases;
+          }
+        }
+      }
+    }
+
+    const std::array<std::string, 4> charge_leading{{
+        "", " ", "\n", "\xC2\xA0",
+    }};
+    const std::array<std::string, 10> charge_first{{
+        "", "0", "5", "+5", "-1", "100", "101", "0x50", "abc", "1.0",
+    }};
+    const std::array<std::string, 4> charge_middle{{
+        "", "\n", "\r\n", " ",
+    }};
+    const std::array<std::string, 4> charge_second{{
+        "", "Offline", "60", "\n60",
+    }};
+    const std::array<std::string, 3> charge_trailing{{
+        "", "\n", "\xEF\xBB\xBF",
+    }};
+    for (const auto& leading : charge_leading) {
+      for (const auto& first : charge_first) {
+        for (const auto& middle : charge_middle) {
+          for (const auto& second : charge_second) {
+            for (const auto& trailing : charge_trailing) {
+              const auto value =
+                  leading + first + middle + second + trailing;
+              mix_byte(6u);
+              mix_string(value);
+              mix_optional_int(ParseWinChargeRemaining(value));
+              ++cases;
+            }
+          }
+        }
+      }
+    }
+
+    const std::array<bool, 2> present_values{{false, true}};
+    const std::array<std::optional<int>, 13> level_values{{
+        std::nullopt, -1, 0, 1, 45, 99, 100, 101, 140, -100, 7, 50, 75,
+    }};
+    const std::array<std::optional<bool>, 3> charging_values{{
+        std::nullopt, false, true,
+    }};
+    for (const bool present : present_values) {
+      for (const auto& level : level_values) {
+        for (const auto& charging : charging_values) {
+          mix_byte(7u);
+          mix_byte(present ? 1u : 0u);
+          mix_optional_int(level);
+          mix_optional_bool(charging);
+          mix_battery(ParseBatteryMap(BatteryMapInput{
+              present, level, charging}));
+          ++cases;
+        }
+      }
+    }
+
+    Pin("the portable power parsers match all 3462 scenarios",
+        cases == 3462u && digest == 0x5ea5582eu);
   }
 
   if (g_failures != 0) {
