@@ -3,15 +3,19 @@
 #include "layer_order.h"
 #include "pdf_pool_policy.h"
 #include "pdf_render_contract.h"
+#include "signature_status.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -38,6 +42,12 @@ using lestang::pdf_render::RenderError;
 using lestang::pdf_render::TileDescriptor;
 using lestang::pdf_render::ValidateTileBuffer;
 using lestang::pdf_render::ValidateTransportBytes;
+using lestang::pdf_editor::ByteRange;
+using lestang::pdf_editor::ByteRangeCoversAll;
+using lestang::pdf_editor::NeedsIncrementalSave;
+using lestang::pdf_editor::SignatureStatus;
+using lestang::pdf_editor::SignatureStatusName;
+using lestang::pdf_editor::SignatureStatusOf;
 
 bool Pin(const char* name, bool condition) {
   std::printf("%s %s\n", condition ? "OK" : "NOT OK", name);
@@ -460,6 +470,181 @@ bool TestLayerOrderDigest() {
              cases == 372u && digest == 0xa8e04ee5u);
 }
 
+std::uint32_t MixSignatureDigest(std::uint32_t hash,
+                                 std::int64_t value) {
+  auto remaining = static_cast<std::uint64_t>(value);
+  for (int byte = 0; byte < 8; ++byte) {
+    hash ^= static_cast<std::uint32_t>(remaining & 0xffu);
+    hash *= 16777619u;
+    remaining >>= 8;
+  }
+  return hash;
+}
+
+bool TestSignatureExamples() {
+  bool ok = true;
+  ok = Pin("a byte range covers the file without judging its hole",
+           ByteRangeCoversAll(ByteRange{0, 1, 0, 2}, 2) &&
+               ByteRangeCoversAll(ByteRange{0, 0, -1, 3}, 2) &&
+               !ByteRangeCoversAll(ByteRange{0, 1, 0, 2}, 3) &&
+               !ByteRangeCoversAll(ByteRange{1, 0, 0, 2}, 2) &&
+               !ByteRangeCoversAll(ByteRange{0, 0, 2}, 2)) &&
+       ok;
+  constexpr auto kMin = std::numeric_limits<std::int64_t>::min();
+  constexpr auto kMax = std::numeric_limits<std::int64_t>::max();
+  ok = Pin("a wrapped byte range addition never validates a signature",
+           !ByteRangeCoversAll(ByteRange{0, 0, kMax, 1}, kMin) &&
+               !ByteRangeCoversAll(ByteRange{0, 0, kMin, -1}, kMax)) &&
+       ok;
+
+  const std::vector<ByteRange> no_signatures;
+  const std::vector<ByteRange> one_signature{ByteRange{0, 1, 0, 2}};
+  const std::vector<ByteRange> malformed{ByteRange{0, 0, 2}};
+  const std::vector<bool> no_verdicts;
+  const std::vector<bool> one_true{true};
+  const std::vector<bool> one_false{false};
+  ok = Pin("the signature status keeps none valid and partial distinct",
+           SignatureStatusOf(no_signatures, 0, no_verdicts) ==
+                   SignatureStatus::kNone &&
+               SignatureStatusOf(one_signature, 2, one_true) ==
+                   SignatureStatus::kValid &&
+               SignatureStatusOf(one_signature, 2, no_verdicts) ==
+                   SignatureStatus::kPartial &&
+               SignatureStatusOf(one_signature, 2, one_false) ==
+                   SignatureStatus::kPartial &&
+               SignatureStatusOf(malformed, 2, one_true) ==
+                   SignatureStatus::kPartial) &&
+       ok;
+  ok = Pin("the status names stay exact",
+           std::strcmp(SignatureStatusName(SignatureStatus::kNone),
+                       "none") == 0 &&
+               std::strcmp(SignatureStatusName(SignatureStatus::kValid),
+                           "valid") == 0 &&
+               std::strcmp(SignatureStatusName(SignatureStatus::kPartial),
+                           "partial") == 0) &&
+       ok;
+  ok = Pin("only exact none without certification avoids incremental save",
+           !NeedsIncrementalSave("none", false) &&
+               NeedsIncrementalSave("none", true) &&
+               NeedsIncrementalSave("valid", false) &&
+               NeedsIncrementalSave("partial", false) &&
+               NeedsIncrementalSave("NONE", false)) &&
+       ok;
+  return ok;
+}
+
+bool TestSignatureDigest() {
+  std::uint32_t digest = 2166136261u;
+  std::size_t range_cases = 0;
+  std::size_t status_cases = 0;
+  std::size_t save_cases = 0;
+  const std::array<std::int64_t, 4> range_values{{-1, 0, 1, 2}};
+  const std::array<std::int64_t, 6> range_files{{-1, 0, 1, 2, 3, 4}};
+
+  for (int length = 0; length <= 5; ++length) {
+    int combinations = 1;
+    for (int i = 0; i < length; ++i) combinations *= 4;
+    for (int code = 0; code < combinations; ++code) {
+      int cursor = code;
+      ByteRange range;
+      for (int i = 0; i < length; ++i) {
+        const int digit = cursor % 4;
+        cursor /= 4;
+        range.push_back(range_values[static_cast<std::size_t>(digit)]);
+      }
+      for (std::size_t file_index = 0; file_index < range_files.size();
+           ++file_index) {
+        const bool covers =
+            ByteRangeCoversAll(range, range_files[file_index]);
+        digest = MixSignatureDigest(digest, 0);
+        digest = MixSignatureDigest(digest, length);
+        digest = MixSignatureDigest(digest, code);
+        digest = MixSignatureDigest(
+            digest, static_cast<std::int64_t>(file_index));
+        digest = MixSignatureDigest(digest, covers ? 1 : 0);
+        ++range_cases;
+      }
+    }
+  }
+
+  const std::vector<ByteRange> options{
+      ByteRange{},
+      ByteRange{0, 0, 0, 0},
+      ByteRange{0, 1, 0, 2},
+      ByteRange{1, 0, 0, 2},
+      ByteRange{0, 0, 1, 1},
+      ByteRange{0, 0, -1, 3},
+      ByteRange{0, 0, 2},
+  };
+  const std::array<std::int64_t, 3> status_files{{0, 2, 3}};
+  for (int raw_length = 0; raw_length <= 3; ++raw_length) {
+    int raw_combinations = 1;
+    for (int i = 0; i < raw_length; ++i) raw_combinations *= 7;
+    for (int raw_code = 0; raw_code < raw_combinations; ++raw_code) {
+      int raw_cursor = raw_code;
+      std::vector<ByteRange> raw;
+      for (int i = 0; i < raw_length; ++i) {
+        const int digit = raw_cursor % 7;
+        raw_cursor /= 7;
+        raw.push_back(options[static_cast<std::size_t>(digit)]);
+      }
+      for (int verdict_length = 0; verdict_length <= 3; ++verdict_length) {
+        const int verdict_combinations = 1 << verdict_length;
+        for (int verdict_code = 0; verdict_code < verdict_combinations;
+             ++verdict_code) {
+          int verdict_cursor = verdict_code;
+          std::vector<bool> verified;
+          for (int i = 0; i < verdict_length; ++i) {
+            verified.push_back(verdict_cursor % 2 != 0);
+            verdict_cursor /= 2;
+          }
+          for (std::size_t file_index = 0;
+               file_index < status_files.size(); ++file_index) {
+            const SignatureStatus status = SignatureStatusOf(
+                raw, status_files[file_index], verified);
+            digest = MixSignatureDigest(digest, 1);
+            digest = MixSignatureDigest(digest, raw_length);
+            digest = MixSignatureDigest(digest, raw_code);
+            digest = MixSignatureDigest(digest, verdict_length);
+            digest = MixSignatureDigest(digest, verdict_code);
+            digest = MixSignatureDigest(
+                digest, static_cast<std::int64_t>(file_index));
+            digest = MixSignatureDigest(
+                digest, static_cast<std::int64_t>(status));
+            ++status_cases;
+          }
+        }
+      }
+    }
+  }
+
+  const std::array<std::string_view, 4> statuses{
+      {"none", "valid", "partial", "NONE"}};
+  for (std::size_t status_index = 0; status_index < statuses.size();
+       ++status_index) {
+    for (int certified = 0; certified <= 1; ++certified) {
+      const bool incremental =
+          NeedsIncrementalSave(statuses[status_index], certified != 0);
+      digest = MixSignatureDigest(digest, 2);
+      digest = MixSignatureDigest(
+          digest, static_cast<std::int64_t>(status_index));
+      digest = MixSignatureDigest(digest, certified);
+      digest = MixSignatureDigest(digest, incremental ? 1 : 0);
+      ++save_cases;
+    }
+  }
+
+  std::printf(
+      "signature parity ranges=%llu statuses=%llu saves=%llu digest=%08x\n",
+      static_cast<unsigned long long>(range_cases),
+      static_cast<unsigned long long>(status_cases),
+      static_cast<unsigned long long>(save_cases),
+      static_cast<unsigned int>(digest));
+  return Pin("the exhaustive signature status digest matches Dart",
+             range_cases == 8190u && status_cases == 18000u &&
+                 save_cases == 8u && digest == 0xa1cee45cu);
+}
+
 }  // namespace
 
 int main() {
@@ -472,8 +657,11 @@ int main() {
   const bool pool_digest = TestPoolPolicyDigest();
   const bool layer_examples = TestLayerOrderExamples();
   const bool layer_digest = TestLayerOrderDigest();
+  const bool signature_examples = TestSignatureExamples();
+  const bool signature_digest = TestSignatureDigest();
   const bool ok = descriptors && crops && bytes && pool_examples &&
-                  pool_digest && layer_examples && layer_digest;
+                  pool_digest && layer_examples && layer_digest &&
+                  signature_examples && signature_digest;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
