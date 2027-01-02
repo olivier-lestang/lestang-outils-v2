@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-657.
+    # The ceiling of the living comment is 311-658.
     branches:
       - main
       - pdf-162
@@ -3190,12 +3190,16 @@ jobs:
         if: failure()
         continue-on-error: true
         shell: bash
+        # Lot 658: keep the resource smoke beside the aggregate log because
+        # its compiler exits before the aggregate file receives its output.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
             echo "===== native-msvc.txt"
             tail -120 native-msvc.txt 2>/dev/null || true
+            echo "===== resource limits smoke (MSVC)"
+            tail -120 resource-limits-msvc.txt 2>/dev/null || true
             echo "===== PDF render contract smoke (MSVC)"
             tail -120 pdf-render-contract-msvc.txt 2>/dev/null || true
             echo "===== PDF render core smoke (MSVC)"
