@@ -12,3 +12,7 @@ compatibility_minimum = "4.7"
 
 windows.debug.x86_64 = "res://extensions/bin/win64/lestang_extension.windows.template_debug.x86_64.dll"
 windows.release.x86_64 = "res://extensions/bin/win64/lestang_extension.windows.template_release.x86_64.dll"
+linux.debug.x86_64 = "res://extensions/bin/linux64/liblestang_extension.linux.template_debug.x86_64.so"
+linux.release.x86_64 = "res://extensions/bin/linux64/liblestang_extension.linux.template_release.x86_64.so"
+macos.debug = "res://extensions/bin/macos/liblestang_extension.macos.template_debug.dylib"
+macos.release = "res://extensions/bin/macos/liblestang_extension.macos.template_release.dylib"
