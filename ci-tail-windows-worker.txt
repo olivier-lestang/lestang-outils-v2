@@ -1,0 +1,50 @@
+===== Windows worker build path =====
+cmake available: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
+===== Windows worker self-test ===== 
+-- Building for: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.52.37029.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (2.6s)
+-- Generating done (0.1s)
+CMake Warning:
+  Manually-specified variables were not used by the project:
+
+    CMAKE_BUILD_TYPE
+
+
+-- Build files have been written to: C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/worker-build
+Version MSBuild 18.12.3-1.26559.12+8df097b6f pour .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/windows/worker/CMakeLists.txt
+  main.cpp
+  job.cpp
+  job_callback.cpp
+  job_io.cpp
+  job_network_callback.cpp
+  pdf_crypt_native.cpp
+  Génération de code en cours...
+     Création de la bibliothèque C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/worker-build/Debug/LestangPdfEditorWorker.lib et de l'objet C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/worker-build/Debug/LestangPdfEditorWorker.exp
+  LestangPdfEditorWorker.vcxproj -> C:\actions-runner-win-3\_work\lestang-outils-v2\lestang-outils-v2\worker-build\worker\LestangPdfEditorWorker.exe
+Version MSBuild 18.12.3-1.26559.12+8df097b6f pour .NET Framework
+
+  Building Custom Rule C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/windows/worker/CMakeLists.txt
+  worker_main.cpp
+  persistent_pdf_worker.cpp
+  file_protocol_json.cpp
+  document_open.cpp
+  document_reads.cpp
+  pdf_jpeg_encoder.cpp
+  pdf_crypt_native.cpp
+  pdf_render_c_api.cpp
+  Génération de code en cours...
+     Création de la bibliothèque C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/worker-build/Debug/LestangPdfWorker.lib et de l'objet C:/actions-runner-win-3/_work/lestang-outils-v2/lestang-outils-v2/worker-build/Debug/LestangPdfWorker.exp
+  LestangPdfWorker.vcxproj -> C:\actions-runner-win-3\_work\lestang-outils-v2\lestang-outils-v2\worker-build\worker\LestangPdfWorker.exe
+{"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":true,"resource_limits":true,"role_handlers":true,"role_params":true,"read_params":true,"image_params":true,"docinfo_scan":true,"signature_scan":true,"image_scan":true,"network_handler":true,"ok":true}
+pdf jpeg encoder self-test: OK normal=692:4a9cb4f5c0f90742 invert=692:c0984a086114a86b
+persistent pdf worker self-test: OK
