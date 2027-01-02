@@ -73,6 +73,7 @@ inline std::uint32_t DecodeFront(const std::string& value, std::size_t& index) {
     index = start + 1;
     return first;
   }
+  index = start + length;
   return cp;
 }
 
