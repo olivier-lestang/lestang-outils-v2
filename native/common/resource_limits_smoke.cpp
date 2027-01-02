@@ -3,6 +3,7 @@
 #include "pdf_tile_cache.h"
 #include "resource_limits.h"
 #include "respawn_policy.h"
+#include "worker_death.h"
 #include "worker_measurement.h"
 #include "worker_timeouts.h"
 
@@ -505,6 +506,70 @@ int main() {
     }
     Pin("the portable tile cache matches all 279620 scenarios",
         cases == 279620u && digest == 0xca330481u);
+  }
+
+  {
+    Pin("named and raw exit codes keep the exact Dart report",
+        DescribeExitCode(0xC0000409LL) ==
+            "exit 3221226505 (0xC0000409, STATUS_STACK_BUFFER_OVERRUN)" &&
+        DescribeExitCode(-1073740791LL) ==
+            "exit -1073740791 (0xC0000409, STATUS_STACK_BUFFER_OVERRUN)" &&
+        DescribeExitCode(42) == "exit 42 (0x0000002A)" &&
+        DescribeExitCode(-1) == "exit -1 (0xFFFFFFFF)");
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix_byte = [&digest](std::uint32_t value) {
+      digest ^= value;
+      digest *= 16777619u;
+    };
+    const auto mix_int = [&](std::int64_t value) {
+      auto bits = static_cast<std::uint64_t>(value);
+      for (int byte = 0; byte < 8; ++byte) {
+        mix_byte(static_cast<std::uint32_t>(bits & 0xffu));
+        bits >>= 8;
+      }
+    };
+    const auto mix_report = [&](std::int64_t raw) {
+      mix_int(raw);
+      const std::string report = DescribeExitCode(raw);
+      for (const unsigned char c : report) mix_byte(c);
+      mix_byte(0u);
+      ++cases;
+    };
+
+    constexpr std::int64_t kWord = 0x100000000LL;
+    for (std::int64_t code = 0; code < 65536; ++code) {
+      mix_report(code);
+      mix_report(code - kWord);
+      mix_report(code + kWord);
+    }
+    const std::array<std::int64_t, 11> named_bases{{
+        0xC0000409LL, 0xC0000005LL, 0xE06D7363LL, 0xC00000FDLL,
+        0xC0000017LL, 0xC0000135LL, 0xC0000142LL, 0x80000003LL,
+        0x80000000LL, 0xFFFFFFFFLL, 0x7FFFFFFFLL,
+    }};
+    for (const auto base : named_bases) {
+      mix_report(base);
+      mix_report(base - kWord);
+      mix_report(base + kWord);
+    }
+    const std::array<std::int64_t, 10> extremes{{
+        std::numeric_limits<std::int64_t>::min(),
+        -0x100000001LL,
+        -0x100000000LL,
+        -1,
+        0,
+        1,
+        0xFFFFFFFFLL,
+        0x100000000LL,
+        0x100000001LL,
+        std::numeric_limits<std::int64_t>::max(),
+    }};
+    for (const auto raw : extremes) mix_report(raw);
+
+    Pin("the portable exit-code report matches all 196651 scenarios",
+        cases == 196651u && digest == 0x76a12d80u);
   }
 
   if (g_failures != 0) {
