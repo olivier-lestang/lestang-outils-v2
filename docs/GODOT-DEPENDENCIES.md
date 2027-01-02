@@ -1,6 +1,7 @@
 # Inventaire des dépendances, licences et cibles OS de la migration Godot
 
-> Lot 654 ( lot 0 du canvas : cadrage ). Inventaire figé à partir de
+> Cadrage initialement préparé pour le lot 654, finalisé au lot 668
+> ( lot 0 du canvas ). Inventaire figé à partir de
 > `pubspec.lock`, `.dart_tool/package_graph.json` et les notices
 > `build/flutter_assets/NOTICES.Z`, relu contre le cahier des charges
 > « Lestang Outils : cible Godot 4.7.2 et migration Flutter ». Les
