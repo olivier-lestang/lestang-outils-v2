@@ -1,0 +1,80 @@
+name: Set up Godot
+description: Install and cache the pinned Godot SDK on Windows
+inputs:
+  pin-file:
+    description: Path to the Godot JSON pin
+    required: false
+    default: tools/ci/godot-pin.json
+  cache:
+    description: Cache the Godot SDK with actions/cache
+    required: false
+    default: "false"
+  cache-path:
+    description: Optional SDK cache path with a :tag: placeholder
+    required: false
+    default: ""
+outputs:
+  GODOT_EXE:
+    description: Path of the verified Godot executable
+    value: ${{ steps.setup.outputs.GODOT_EXE }}
+  CACHE-HIT:
+    description: Whether actions/cache restored the SDK
+    value: ${{ steps.cache-godot.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Set action inputs
+      id: godot-action
+      shell: powershell
+      env:
+        PIN_FILE: ${{ inputs.pin-file }}
+        CACHE_PATH_INPUT: ${{ inputs.cache-path }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $pin = Get-Content -Raw -LiteralPath $env:PIN_FILE
+        $versionString = [regex]::Match($pin, '"version_string":\s*"([^"]+)"').Groups[1].Value
+        $tag = [regex]::Match($pin, '"release_tag":\s*"([^"]+)"').Groups[1].Value
+        $sha = [regex]::Match($pin, '"sha256_win64":\s*"([^"]+)"').Groups[1].Value
+        if (-not $versionString -or -not $tag -or -not $sha) {
+          throw 'the pin of the Godot SDK is unreadable'
+        }
+        $cachePath = $env:CACHE_PATH_INPUT
+        if ([string]::IsNullOrEmpty($cachePath)) {
+          $cachePath = Join-Path $env:RUNNER_TOOL_CACHE ('godot\' + $tag + '\win64')
+        }
+        $cachePath = $cachePath.Replace(':tag:', $tag).Replace(':version:', $versionString).Replace(':arch:', 'x64')
+        $cacheKey = 'godot-sdk-v1-windows-x64-' + $tag + '-' + $sha
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "VERSION=$versionString"
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "RELEASE_TAG=$tag"
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "SHA256=$sha"
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "CACHE-PATH=$cachePath"
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "CACHE-KEY=$cacheKey"
+
+    - name: Restore Godot SDK cache
+      id: cache-godot
+      uses: actions/cache/restore@v5
+      if: ${{ inputs.cache == 'true' }}
+      continue-on-error: true
+      with:
+        path: ${{ steps.godot-action.outputs.CACHE-PATH }}
+        key: ${{ steps.godot-action.outputs.CACHE-KEY }}
+
+    - name: Run setup script
+      id: setup
+      shell: powershell
+      env:
+        GODOT_CACHE_PATH: ${{ steps.godot-action.outputs.CACHE-PATH }}
+        GODOT_VERSION: ${{ steps.godot-action.outputs.VERSION }}
+        GODOT_RELEASE_TAG: ${{ steps.godot-action.outputs.RELEASE_TAG }}
+        GODOT_SHA256: ${{ steps.godot-action.outputs.SHA256 }}
+      run: |
+        & '${{ github.action_path }}/setup.ps1'
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Save Godot SDK cache
+      uses: actions/cache/save@v5
+      if: ${{ success() && inputs.cache == 'true' && steps.cache-godot.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      with:
+        path: ${{ steps.godot-action.outputs.CACHE-PATH }}
+        key: ${{ steps.godot-action.outputs.CACHE-KEY }}
