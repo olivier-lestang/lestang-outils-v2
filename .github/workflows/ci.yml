@@ -4608,13 +4608,15 @@ jobs:
           "$CMAKE_BIN" --preset macos-debug -DPython3_EXECUTABLE="$GODOT_PYTHON"
           "$CMAKE_BIN" --build --preset macos-debug
       - name: Test the macOS Debug native smokes
-        run: "$CTEST_BIN" --preset macos-debug
+        run: |
+          "$CTEST_BIN" --preset macos-debug
       - name: Configure and build the macOS Release socle
         run: |
           "$CMAKE_BIN" --preset macos-release -DPython3_EXECUTABLE="$GODOT_PYTHON"
           "$CMAKE_BIN" --build --preset macos-release
       - name: Test the macOS Release native smokes
-        run: "$CTEST_BIN" --preset macos-release
+        run: |
+          "$CTEST_BIN" --preset macos-release
       - name: Verify the macOS extension names
         run: |
           debug_file=$(find build/godot-socle/macos/debug -type f -name 'liblestang_extension.macos.template_debug.dylib' -print -quit)
