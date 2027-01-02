@@ -1,6 +1,6 @@
 # Branches et procédure de rollback de la migration Godot
 
-> Cadrage initialement préparé pour le lot 654, finalisé au lot 668
+> Cadrage initialement préparé pour le lot 654, finalisé au lot 669
 > ( lot 0 du canvas ). La migration avance par lots
 > verticaux, chaque lot reste petit et révorable, et Flutter 3.50.4
 > reste l oracle jusqu à la bascule ( lot 11 du canvas ). Rien de
@@ -12,7 +12,7 @@
   `lot-NNN-<sujet>`, et entre dans `main` par squash **sans
   `[skip ci]`**, après une CI de PR verte et le feu vert d Olivier.
 - Un numéro sauté n est jamais réattribué rétroactivement : le
-  cadrage préparé au lot 654 est finalisé au lot 668, sans faire
+  cadrage préparé au lot 654 est finalisé au lot 669, sans faire
   redescendre les épingles.
 - Le plafond des épingles ( `311-NNN` ), le build `pubspec` et les
   familles de tests marchent avec chaque lot : un lot = un commit

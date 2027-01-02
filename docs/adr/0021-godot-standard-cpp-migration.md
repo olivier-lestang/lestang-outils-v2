@@ -3,7 +3,7 @@
 - Date: 2027-01-01
 - Status: accepted
 - Scope: the cadrage of the Godot migration ( canvas lot 0 )
-- History: drafted as Git lot 654, completed as Git lot 668 after the lot number was skipped
+- History: drafted as Git lot 654, completed as Git lot 669 after the lot number was skipped
 
 ## Context
 
