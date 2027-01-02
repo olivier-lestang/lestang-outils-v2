@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-671.
+    # The ceiling of the living comment is 311-672.
     branches:
       - main
       - pdf-162
@@ -2832,6 +2832,11 @@ jobs:
         run: |
           $log = 'godot-socle.txt'
           Add-Content $log '===== configure of the socle ====='
+          # lot 672: a stale binding library must never disguise the target.
+          foreach ($config in @('debug', 'release')) {
+            $bin = Join-Path "build\godot-socle\$config" 'bin'
+            if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }
+          }
           # lot 653: the VS generator dies in the debug-interpreter
           # probe of FindPython, the socle walks the single-config
           # Ninja of the vendor doc, debug and release answer two
@@ -2859,6 +2864,27 @@ jobs:
           $ec = $LASTEXITCODE
           Add-Content $log "cmake build of release answered $ec"
           if ($ec -ne 0) { Get-Content $log; exit 1 }
+          foreach ($pair in @(
+            @{ Tree = 'debug'; Target = 'template_debug' },
+            @{ Tree = 'release'; Target = 'template_release' }
+          )) {
+            $bin = Join-Path "build\godot-socle\$($pair.Tree)" 'bin'
+            $expected = Get-ChildItem -LiteralPath $bin -Filter "*godot-cpp.windows.$($pair.Target).x86_64.lib" -ErrorAction SilentlyContinue
+            if (@($expected).Count -ne 1) {
+              Add-Content $log "the $($pair.Tree) tree did not answer one $($pair.Target) binding"
+              Get-Content $log
+              exit 1
+            }
+            $other = if ($pair.Target -eq 'template_debug') { 'template_release' } else { 'template_debug' }
+            $wrong = Get-ChildItem -LiteralPath $bin -Filter "*godot-cpp.windows.$other.x86_64.lib" -ErrorAction SilentlyContinue
+            if (@($wrong).Count -ne 0) {
+              Add-Content $log "the $($pair.Tree) tree carries a stale $other binding"
+              Get-Content $log
+              exit 1
+            }
+            $expectedName = @($expected)[0].Name
+            Add-Content $log "the $($pair.Tree) bindings answer $($pair.Target): $expectedName"
+          }
           Add-Content $log 'the extension of the socle answered both configs'
       - name: The Godot of the pin answers the scene
         # lot 652 pinned the SDK on the band, lot 666 installs
@@ -2874,15 +2900,28 @@ jobs:
             Get-Content $log
             exit 1
           }
-          New-Item -ItemType Directory -Force godot\extensions\bin\win64 | Out-Null
+          $extensionDir = 'godot\extensions\bin\win64'
+          if (Test-Path -LiteralPath $extensionDir) { Remove-Item -LiteralPath $extensionDir -Recurse -Force }
+          New-Item -ItemType Directory -Force $extensionDir | Out-Null
           Get-ChildItem build\godot-socle\debug -Recurse -Filter 'lestang_extension*.dll' |
-            Copy-Item -Destination godot\extensions\bin\win64\
+            Copy-Item -Destination $extensionDir
           Get-ChildItem build\godot-socle\release -Recurse -Filter 'lestang_extension*.dll' |
-            Copy-Item -Destination godot\extensions\bin\win64\
-          $n = (Get-ChildItem godot\extensions\bin\win64 -Filter 'lestang_extension*.dll').Count
+            Copy-Item -Destination $extensionDir
+          $expectedDlls = @(
+            'godot\extensions\bin\win64\lestang_extension.windows.template_debug.x86_64.dll',
+            'godot\extensions\bin\win64\lestang_extension.windows.template_release.x86_64.dll'
+          )
+          foreach ($dll in $expectedDlls) {
+            if (-not (Test-Path -LiteralPath $dll)) {
+              Add-Content $log "the extension did not answer $dll"
+              Get-Content $log
+              exit 1
+            }
+          }
+          $n = @(Get-ChildItem $extensionDir -Filter 'lestang_extension*.dll').Count
           Add-Content $log "the bin of the extension answers $n dlls"
-          if ($n -lt 2) {
-            Add-Content $log 'the extension did not answer both configs'
+          if ($n -ne 2) {
+            Add-Content $log 'the extension did not answer exactly both configs'
             Get-Content $log
             exit 1
           }
@@ -2901,6 +2940,54 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Get-Content $log; exit 1 }
           Add-Content $log 'the socle answered the headless Godot of the pin'
           Get-Content $log
+
+      - name: Export and run the Windows Release socle
+        # lot 672: the scene exits 1 when ClassDB or the answer fails,
+        # so a zero exit of the exported exe proves its native load.
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== Windows Release export ====='
+          $godot = $env:GODOT_EXE
+          $exportDir = Join-Path $env:GITHUB_WORKSPACE 'build\godot-socle\export'
+          if (Test-Path -LiteralPath $exportDir) { Remove-Item -LiteralPath $exportDir -Recurse -Force }
+          New-Item -ItemType Directory -Force $exportDir | Out-Null
+          $exportExe = Join-Path $exportDir 'lestang-outils.exe'
+          & $godot --headless --path godot --export-release "Windows Desktop" $exportExe >> $log 2>&1
+          $ec = $LASTEXITCODE
+          Add-Content $log "the Windows Release export answered $ec"
+          if ($ec -ne 0) { Get-Content $log; exit 1 }
+          $expectedFiles = @(
+            $exportExe,
+            (Join-Path $exportDir 'lestang-outils.pck'),
+            (Join-Path $exportDir 'lestang_extension.windows.template_release.x86_64.dll')
+          )
+          foreach ($path in $expectedFiles) {
+            if (-not (Test-Path -LiteralPath $path)) {
+              Add-Content $log "the Windows Release export is missing $path"
+              Get-Content $log
+              exit 1
+            }
+          }
+          $runOut = Join-Path $exportDir 'headless.stdout.txt'
+          $runErr = Join-Path $exportDir 'headless.stderr.txt'
+          $process = Start-Process -FilePath $exportExe -ArgumentList '--headless','--quit-after','3' -RedirectStandardOutput $runOut -RedirectStandardError $runErr -Wait -PassThru
+          Add-Content $log "the exported Release answered $($process.ExitCode)"
+          if (Test-Path -LiteralPath $runOut) { Get-Content -LiteralPath $runOut | Add-Content -LiteralPath $log }
+          if (Test-Path -LiteralPath $runErr) { Get-Content -LiteralPath $runErr | Add-Content -LiteralPath $log }
+          if ($process.ExitCode -ne 0) { Get-Content $log; exit 1 }
+          Add-Content $log 'the exported Windows Release loaded template_release'
+          Get-Content $log
+
+      - name: Publish the Windows Release export
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lestang-outils-godot-socle-windows-release
+          path: build/godot-socle/export/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish the socle evidence on the ci-log branch
         # lot 538: the tail of a red socle rides the ci-log
         # branch of its own job, the message carries the id of the run

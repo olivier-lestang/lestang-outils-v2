@@ -1,5 +1,5 @@
 name: Set up Godot
-description: Install and cache the pinned Godot SDK on Windows
+description: Install and cache the pinned Godot SDK and export templates on Windows
 inputs:
   pin-file:
     description: Path to the Godot JSON pin
@@ -35,18 +35,20 @@ runs:
         $versionString = [regex]::Match($pin, '"version_string":\s*"([^"]+)"').Groups[1].Value
         $tag = [regex]::Match($pin, '"release_tag":\s*"([^"]+)"').Groups[1].Value
         $sha = [regex]::Match($pin, '"sha256_win64":\s*"([^"]+)"').Groups[1].Value
-        if (-not $versionString -or -not $tag -or -not $sha) {
-          throw 'the pin of the Godot SDK is unreadable'
+        $templateSha = [regex]::Match($pin, '"sha256_export_templates":\s*"([^"]+)"').Groups[1].Value
+        if (-not $versionString -or -not $tag -or -not $sha -or -not $templateSha) {
+          throw 'the pin of the Godot SDK or export templates is unreadable'
         }
         $cachePath = $env:CACHE_PATH_INPUT
         if ([string]::IsNullOrEmpty($cachePath)) {
           $cachePath = Join-Path $env:RUNNER_TOOL_CACHE ('godot\' + $tag + '\win64')
         }
         $cachePath = $cachePath.Replace(':tag:', $tag).Replace(':version:', $versionString).Replace(':arch:', 'x64')
-        $cacheKey = 'godot-sdk-v1-windows-x64-' + $tag + '-' + $sha
+        $cacheKey = 'godot-sdk-v1-windows-x64-' + $tag + '-' + $sha + '-' + $templateSha
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "VERSION=$versionString"
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "RELEASE_TAG=$tag"
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "SHA256=$sha"
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "TEMPLATE-SHA256=$templateSha"
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "CACHE-PATH=$cachePath"
         Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "CACHE-KEY=$cacheKey"
 
@@ -69,6 +71,17 @@ runs:
         GODOT_SHA256: ${{ steps.godot-action.outputs.SHA256 }}
       run: |
         & '${{ github.action_path }}/setup.ps1'
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Install the pinned Godot export templates
+      shell: powershell
+      env:
+        GODOT_CACHE_PATH: ${{ steps.godot-action.outputs.CACHE-PATH }}
+        GODOT_VERSION: ${{ steps.godot-action.outputs.VERSION }}
+        GODOT_RELEASE_TAG: ${{ steps.godot-action.outputs.RELEASE_TAG }}
+        GODOT_TEMPLATE_SHA256: ${{ steps.godot-action.outputs.TEMPLATE-SHA256 }}
+      run: |
+        & '${{ github.action_path }}/templates.ps1'
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Save Godot SDK cache
