@@ -1,6 +1,7 @@
 /* Deterministic smoke tests for the common resource-limit policy.
     */
 #include "pdf_tile_cache.h"
+#include "prefs_union.h"
 #include "resource_limits.h"
 #include "respawn_policy.h"
 #include "worker_death.h"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -570,6 +572,172 @@ int main() {
 
     Pin("the portable exit-code report matches all 196651 scenarios",
         cases == 196651u && digest == 0x76a12d80u);
+  }
+
+  {
+    using lestang::prefs::ApplyUnionChange;
+    using lestang::prefs::ApplyUnionClear;
+    using lestang::prefs::UnionMap;
+
+    struct UnionValue {
+      bool is_null;
+      std::int32_t number;
+
+      bool operator==(const UnionValue& other) const {
+        return is_null == other.is_null &&
+               (is_null || number == other.number);
+      }
+    };
+
+    const auto engaged = [](std::int32_t number) -> std::optional<UnionValue> {
+      return UnionValue{false, number};
+    };
+    const UnionMap<UnionValue> disk{
+        {"flutter.a", UnionValue{false, 1}},
+        {"other", UnionValue{true, 0}},
+    };
+    const auto original = disk;
+    const auto replaced = ApplyUnionChange(disk, "flutter.a", engaged(3));
+    Pin("a union replacement preserves order and the input map",
+        replaced == UnionMap<UnionValue>{
+                        {"flutter.a", UnionValue{false, 3}},
+                        {"other", UnionValue{true, 0}},
+                    } &&
+            disk == original);
+    const auto appended = ApplyUnionChange(disk, "flutter.c", engaged(3));
+    Pin("a new union key appends at the end",
+        appended == UnionMap<UnionValue>{
+                        {"flutter.a", UnionValue{false, 1}},
+                        {"other", UnionValue{true, 0}},
+                        {"flutter.c", UnionValue{false, 3}},
+                    });
+    const auto removed = ApplyUnionChange(disk, "flutter.a", std::optional<UnionValue>{});
+    Pin("a null union change removes only its key",
+        removed == UnionMap<UnionValue>{{"other", UnionValue{true, 0}}} &&
+            removed.front().value.is_null);
+    const auto cleared = ApplyUnionClear(UnionMap<UnionValue>{
+        {"flutter.", UnionValue{false, 1}},
+        {"www.flutter.a", UnionValue{false, 2}},
+        {"", UnionValue{false, 3}},
+        {"other", UnionValue{true, 0}},
+    });
+    Pin("the union clear keeps only keys outside the exact prefix",
+        cleared == UnionMap<UnionValue>{
+                       {"www.flutter.a", UnionValue{false, 2}},
+                       {"", UnionValue{false, 3}},
+                       {"other", UnionValue{true, 0}},
+                   });
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix_byte = [&digest](std::uint32_t value) {
+      digest ^= value;
+      digest *= 16777619u;
+    };
+    const auto mix_int = [&](std::int32_t value) {
+      auto bits = static_cast<std::uint32_t>(value);
+      for (int byte = 0; byte < 4; ++byte) {
+        mix_byte(bits & 0xffu);
+        bits >>= 8;
+      }
+    };
+    const auto mix_string = [&](const std::string& value) {
+      for (const unsigned char c : value) mix_byte(c);
+      mix_byte(0u);
+    };
+    const auto mix_value = [&](const UnionValue& value) {
+      if (value.is_null) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_int(value.number);
+      }
+    };
+    const auto mix_map = [&](const UnionMap<UnionValue>& entries) {
+      mix_byte(static_cast<std::uint32_t>(entries.size()));
+      for (const auto& entry : entries) {
+        mix_string(entry.key);
+        mix_value(entry.value);
+      }
+    };
+    const auto mix_change = [&](const UnionMap<UnionValue>& before,
+                                const std::string& key,
+                                const std::optional<UnionValue>& operation,
+                                const UnionMap<UnionValue>& output,
+                                const UnionMap<UnionValue>& after) {
+      mix_byte(0u);
+      mix_map(before);
+      mix_string(key);
+      if (!operation.has_value()) {
+        mix_byte(0u);
+      } else {
+        mix_byte(1u);
+        mix_value(*operation);
+      }
+      mix_map(output);
+      mix_map(after);
+      mix_byte(0u);
+      ++cases;
+    };
+    const auto mix_clear = [&](const UnionMap<UnionValue>& before,
+                               const UnionMap<UnionValue>& output,
+                               const UnionMap<UnionValue>& after) {
+      mix_byte(1u);
+      mix_map(before);
+      mix_map(output);
+      mix_map(after);
+      mix_byte(0u);
+      ++cases;
+    };
+
+    const std::array<std::string, 5> keys{{
+        "flutter.a", "flutter.b", "other", "", "flutter.",
+    }};
+    const std::array<std::string, 6> operation_keys{{
+        "flutter.a", "flutter.b", "other", "", "flutter.", "flutter.c",
+    }};
+    const auto disk_value = [](int code) {
+      if (code == 0) return UnionValue{true, 0};
+      return UnionValue{false, code == 1 ? 0 : (code == 2 ? 1 : -1)};
+    };
+    const auto operation_value = [](int code) -> std::optional<UnionValue> {
+      if (code == 0) return std::nullopt;
+      return UnionValue{false, code == 1 ? 0 : (code == 2 ? 1 : -1)};
+    };
+    const auto walk_disk = [&](const UnionMap<UnionValue>& entries) {
+      for (const auto& key : operation_keys) {
+        for (int code = 0; code < 4; ++code) {
+          const auto operation = operation_value(code);
+          const auto output = ApplyUnionChange(entries, key, operation);
+          mix_change(entries, key, operation, output, entries);
+        }
+      }
+      const auto output = ApplyUnionClear(entries);
+      mix_clear(entries, output, entries);
+    };
+
+    walk_disk(UnionMap<UnionValue>{});
+    for (std::size_t first = 0; first < keys.size(); ++first) {
+      for (int first_value = 0; first_value < 4; ++first_value) {
+        walk_disk(UnionMap<UnionValue>{
+            {keys[first], disk_value(first_value)},
+        });
+      }
+    }
+    for (std::size_t first = 0; first < keys.size(); ++first) {
+      for (std::size_t second = 0; second < keys.size(); ++second) {
+        if (second == first) continue;
+        for (int code = 0; code < 16; ++code) {
+          walk_disk(UnionMap<UnionValue>{
+              {keys[first], disk_value(code % 4)},
+              {keys[second], disk_value((code / 4) % 4)},
+          });
+        }
+      }
+    }
+
+    Pin("the portable prefs union matches all 8525 scenarios",
+        cases == 8525u && digest == 0x40beab6eu);
   }
 
   if (g_failures != 0) {
