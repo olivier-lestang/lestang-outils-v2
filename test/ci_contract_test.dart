@@ -7787,6 +7787,7 @@ void main() {
       expect(presets, contains('build/godot-socle/linux/release'));
       expect(presets, contains('build/godot-socle/macos/debug'));
       expect(presets, contains('build/godot-socle/macos/release'));
+      expect(presets, contains('"version": 5'));
       expect(presets, contains('"generator": "Ninja"'));
       expect(presets, contains('"generator": "Unix Makefiles"'));
       expect(presets, contains('"outputOnFailure": true'));
@@ -7834,12 +7835,12 @@ void main() {
       expect(linuxJob, contains('liblestang_extension.linux.template_debug.x86_64.so'));
       expect(linuxJob, contains('liblestang_extension.linux.template_release.x86_64.so'));
       expect(macosJob, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.macos) }}'));
-      expect(macosJob, contains('cmake --preset macos-debug'));
-      expect(macosJob, contains('cmake --build --preset macos-debug'));
-      expect(macosJob, contains('ctest --preset macos-debug'));
-      expect(macosJob, contains('cmake --preset macos-release'));
-      expect(macosJob, contains('cmake --build --preset macos-release'));
-      expect(macosJob, contains('ctest --preset macos-release'));
+      expect(macosJob, contains(r'"$CMAKE_BIN" --preset macos-debug'));
+      expect(macosJob, contains(r'"$CMAKE_BIN" --build --preset macos-debug'));
+      expect(macosJob, contains(r'"$CTEST_BIN" --preset macos-debug'));
+      expect(macosJob, contains(r'"$CMAKE_BIN" --preset macos-release'));
+      expect(macosJob, contains(r'"$CMAKE_BIN" --build --preset macos-release'));
+      expect(macosJob, contains(r'"$CTEST_BIN" --preset macos-release'));
       expect(macosJob, contains('liblestang_extension.macos.template_debug.dylib'));
       expect(macosJob, contains('liblestang_extension.macos.template_release.dylib'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 14);
