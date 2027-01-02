@@ -1139,15 +1139,25 @@ int main() {
     const auto first_charge = ParseWinChargeRemaining("\n92\nOffline");
     const auto valid_battery = ParseBatteryMap(BatteryMapInput{true, 45, false});
     const auto invalid_battery = ParseBatteryMap(BatteryMapInput{true, 101, true});
-    Pin("the portable power parsers preserve directed Dart semantics",
-        unicode_status == PowerSource::battery &&
-        ParsePmsetBatt("Battery Power + AC Power") == PowerSource::mains &&
-        ParseWinPowerLine("Offline Online") == PowerSource::mains &&
-        capacity_hex.value_or(-1) == 80 &&
-        capacity_upper_hex.value_or(-1) == 100 &&
-        !first_percent.has_value() && first_charge.value_or(-1) == 92 &&
+    Pin("the portable sysfs parser preserves Unicode trim",
+        unicode_status == PowerSource::battery);
+    Pin("the portable pmset parser keeps AC priority",
+        ParsePmsetBatt("Battery Power + AC Power") == PowerSource::mains);
+    Pin("the portable Windows parser keeps Online priority",
+        ParseWinPowerLine("Offline Online") == PowerSource::mains);
+    Pin("the portable capacity parser reads lowercase hex",
+        capacity_hex.value_or(-1) == 80);
+    Pin("the portable capacity parser reads uppercase hex",
+        capacity_upper_hex.value_or(-1) == 100);
+    Pin("the portable pmset percent keeps the first invalid value",
+        !first_percent.has_value());
+    Pin("the portable WMI parser keeps the first line",
+        first_charge.value_or(-1) == 92);
+    Pin("the portable battery map keeps a valid value",
         valid_battery.has_value() && valid_battery->level == 45 &&
-        !valid_battery->charging && !invalid_battery.has_value());
+        !valid_battery->charging);
+    Pin("the portable battery map refuses an invalid value",
+        !invalid_battery.has_value());
 
     std::uint32_t digest = 2166136261u;
     std::uint64_t cases = 0;
@@ -1374,6 +1384,8 @@ int main() {
       }
     }
 
+    Pin("the portable power parser corpus counts 3462 scenarios",
+        cases == 3462u);
     Pin("the portable power parsers match all 3462 scenarios",
         cases == 3462u && digest == 0x5ea5582eu);
   }
