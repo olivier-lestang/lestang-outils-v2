@@ -33,6 +33,11 @@ compile into a claim of physical platform validation.
 5. Dedicated CI jobs compile and test both configurations on the Linux x64
    and macOS bands. They do not install a Godot SDK, export an application,
    or claim a GUI run.
+6. The house macOS runner provisions CMake 4.5.2 through
+   tools/ci/provision_macos_cmake.sh. The script verifies the pinned
+   Homebrew formula commit and SHA-256, disables auto-update, refuses an
+   implicit upgrade, and publishes CMAKE_BIN and CTEST_BIN. The
+   GitHub-hosted fallback uses its preinstalled build tools.
 
 ## Validation boundary
 

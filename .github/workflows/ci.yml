@@ -4564,6 +4564,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+      - name: Provision the pinned CMake on the house Mac
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: bash tools/ci/provision_macos_cmake.sh
       - name: Locate the macOS native build tools
         shell: bash
         run: |
@@ -4587,14 +4591,22 @@ jobs:
                 return 0
               fi
             done
-            echo "::error title=Missing native tool::Required tool $tool was not found on this macOS runner. Install it on the self-hosted agent or route the job to macos-latest; no package was installed by CI."
+            echo "::error title=Missing native tool::Required tool $tool was not found on this macOS runner. Run the pinned provisioning step or route the job to macos-latest."
             echo "Missing required native tool: $tool" >> "$GITHUB_STEP_SUMMARY"
             return 1
           }
-          locate_tool cmake
-          cmake_bin="$located_tool"
-          locate_tool ctest
-          ctest_bin="$located_tool"
+          if [ -n "${CMAKE_BIN:-}" ] && [ -x "$CMAKE_BIN" ]; then
+            cmake_bin="$CMAKE_BIN"
+          else
+            locate_tool cmake
+            cmake_bin="$located_tool"
+          fi
+          if [ -n "${CTEST_BIN:-}" ] && [ -x "$CTEST_BIN" ]; then
+            ctest_bin="$CTEST_BIN"
+          else
+            locate_tool ctest
+            ctest_bin="$located_tool"
+          fi
           locate_tool python3
           python_bin="$located_tool"
           locate_tool make
