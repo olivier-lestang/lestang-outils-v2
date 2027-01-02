@@ -7625,20 +7625,25 @@ void main() {
       expect(action, contains('uses: actions/cache/save@v5'));
       expect(action, contains('godot-sdk-v1-windows-x64-'));
       expect(action, contains('CACHE-KEY'));
+      expect(action, contains('id: cache-save'));
       expect(action.contains('restore-keys:'), isFalse);
       expect(action, contains("success() && inputs.cache == 'true'"));
       expect(action, contains("steps.cache-godot.outputs.cache-hit != 'true'"));
       expect(action.indexOf('Run setup script') < action.indexOf('Save Godot SDK cache'), isTrue);
       expect(action, contains('continue-on-error: true'));
+      expect(action, contains('CACHE-HIT='));
+      expect(action, contains('CACHE-SAVE='));
     });
 
     test('the setup verifies the marker before any download', () {
       expect(setup, contains('.lestang-godot-pin.json'));
       expect(setup, contains('markerValid'));
+      expect(setup, contains('the restored SDK answers its pinned sha256, its version output is mute'));
       expect(setup, contains('sha256_win64'));
       expect(setup, contains('Invoke-WebRequest'));
       expect(setup, contains('Expand-Archive'));
       expect(setup, contains('Remove-Item'));
+      expect(setup, contains('the pin marker is written at'));
       expect(setup, contains('GODOT_EXE'));
       expect(setup.indexOf('markerValid') < setup.indexOf('Invoke-WebRequest'), isTrue);
       expect(setup, contains(r'C:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe'));

@@ -42,6 +42,9 @@ if ($null -ne $cached -and $markerValid) {
   if ($got -eq $versionString) {
     $godot = $cached.FullName
     Write-Log "the tool cache answers $got"
+  } elseif ([string]::IsNullOrEmpty($got)) {
+    $godot = $cached.FullName
+    Write-Log 'the restored SDK answers its pinned sha256, its version output is mute'
   } else {
     Write-Log 'the restored SDK answers another version, it will be rebuilt'
   }
@@ -108,6 +111,7 @@ if ($null -eq $godot) {
     sha256_win64 = $sha
   }
   Set-Content -LiteralPath $marker -Value ($markerObject | ConvertTo-Json) -Encoding UTF8
+  Write-Log "the pin marker is written at $marker"
   Remove-Item -LiteralPath $zip -Force
 }
 

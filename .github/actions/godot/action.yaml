@@ -72,9 +72,20 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Save Godot SDK cache
+      id: cache-save
       uses: actions/cache/save@v5
       if: ${{ success() && inputs.cache == 'true' && steps.cache-godot.outputs.cache-hit != 'true' }}
       continue-on-error: true
       with:
         path: ${{ steps.godot-action.outputs.CACHE-PATH }}
         key: ${{ steps.godot-action.outputs.CACHE-KEY }}
+
+    - name: Report Godot SDK cache
+      if: ${{ always() }}
+      shell: powershell
+      env:
+        CACHE_HIT: ${{ steps.cache-godot.outputs.cache-hit }}
+        CACHE_SAVE: ${{ steps.cache-save.outcome }}
+      run: |
+        Add-Content -LiteralPath 'godot-socle.txt' -Value "CACHE-HIT=$env:CACHE_HIT"
+        Add-Content -LiteralPath 'godot-socle.txt' -Value "CACHE-SAVE=$env:CACHE_SAVE"
