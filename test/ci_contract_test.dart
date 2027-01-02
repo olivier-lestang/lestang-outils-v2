@@ -7254,7 +7254,7 @@ void main() {
     final policy = File('native/common/pdf_file_names.h').readAsStringSync();
     final smoke = File('native/common/pdf_render_contract_smoke.cpp')
         .readAsStringSync();
-    final dartTest = File('test/pdf_names_test.dart').readAsStringSync();
+    final dartTest = File('test/pdf_file_names_test.dart').readAsStringSync();
     final dart = File('lib/core/pdf_names.dart').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final pubspec = File('pubspec.yaml').readAsStringSync();
