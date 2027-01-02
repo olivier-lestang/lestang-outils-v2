@@ -1,6 +1,7 @@
 /* Cross-platform parity smoke for the portable PDF render contract.
    SPDX-License-Identifier: MIT. */
 #include "layer_order.h"
+#include "pdf_file_names.h"
 #include "pdf_pool_policy.h"
 #include "pdf_render_contract.h"
 #include "signature_status.h"
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -45,6 +47,7 @@ using lestang::pdf_render::ValidateTransportBytes;
 using lestang::pdf_editor::ByteRange;
 using lestang::pdf_editor::ByteRangeCoversAll;
 using lestang::pdf_editor::NeedsIncrementalSave;
+using lestang::pdf_editor::PdfFileBaseName;
 using lestang::pdf_editor::SignatureStatus;
 using lestang::pdf_editor::SignatureStatusName;
 using lestang::pdf_editor::SignatureStatusOf;
@@ -645,6 +648,77 @@ bool TestSignatureDigest() {
                  save_cases == 8u && digest == 0xa1cee45cu);
 }
 
+bool TestPdfFileNameExamples() {
+  return Pin("the portable PDF base name keeps the Dart examples",
+             PdfFileBaseName("a.pdf.pdf") == "a.pdf" &&
+                 PdfFileBaseName("dir/a.pdf") == "a" &&
+                 PdfFileBaseName("dir\\a.PDF") == "a" &&
+                 PdfFileBaseName(".pdf").empty() &&
+                 PdfFileBaseName("dir/").empty() &&
+                 PdfFileBaseName("dir\\").empty() &&
+                 PdfFileBaseName("\xC3\xA9.pdf") == "\xC3\xA9" &&
+                 PdfFileBaseName("\xF0\x9F\x93\x84.PDF") ==
+                     "\xF0\x9F\x93\x84" &&
+                 PdfFileBaseName("a.pdf ") == "a.pdf " &&
+                 PdfFileBaseName("a.pdf.bak") == "a.pdf.bak");
+}
+
+bool TestPdfFileNameDigest() {
+  std::uint32_t digest = 2166136261u;
+  std::uint64_t cases = 0;
+  const auto mix_byte = [&digest](std::uint32_t value) {
+    digest ^= value;
+    digest *= 16777619u;
+  };
+  const auto mix_report = [&](const std::string& raw) {
+    for (const unsigned char c : raw) mix_byte(c);
+    mix_byte(0u);
+    const std::string output = PdfFileBaseName(raw);
+    for (const unsigned char c : output) mix_byte(c);
+    mix_byte(0u);
+    ++cases;
+  };
+
+  const std::array<std::string, 23> fixed{{
+      "",
+      "a",
+      "a.pdf",
+      "a.PDF",
+      "a.PdF",
+      "a.pdf.pdf",
+      ".pdf",
+      ".PDF",
+      "pdf",
+      "a.pdf.bak",
+      "a.pdfpdf",
+      "dir/a.pdf",
+      "dir\\a.PDF",
+      "dir/",
+      "dir\\",
+      "/a.pdf",
+      "\\a.pdf",
+      "\xC3\xA9.pdf",
+      "\xF0\x9F\x93\x84.PDF",
+      "dir/\xC3\xA9.PdF",
+      "a.pDf ",
+      "a.pdf ",
+      " a.pdf",
+  }};
+  for (const auto& raw : fixed) mix_report(raw);
+
+  const std::array<char, 7> alphabet{{'a', '.', 'p', 'd', 'f', '/', '\\'}};
+  std::function<void(const std::string&, int)> walk =
+      [&](const std::string& prefix, int remaining) {
+        mix_report(prefix);
+        if (remaining == 0) return;
+        for (const char c : alphabet) walk(prefix + c, remaining - 1);
+      };
+  walk("", 6);
+
+  return Pin("the portable PDF base name matches all 137280 scenarios",
+             cases == 137280u && digest == 0x308802e7u);
+}
+
 }  // namespace
 
 int main() {
@@ -659,9 +733,12 @@ int main() {
   const bool layer_digest = TestLayerOrderDigest();
   const bool signature_examples = TestSignatureExamples();
   const bool signature_digest = TestSignatureDigest();
+  const bool file_name_examples = TestPdfFileNameExamples();
+  const bool file_name_digest = TestPdfFileNameDigest();
   const bool ok = descriptors && crops && bytes && pool_examples &&
                   pool_digest && layer_examples && layer_digest &&
-                  signature_examples && signature_digest;
+                  signature_examples && signature_digest &&
+                  file_name_examples && file_name_digest;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
