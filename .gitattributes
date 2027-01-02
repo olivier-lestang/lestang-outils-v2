@@ -95,3 +95,5 @@ assets/ocr/*.yml -text
 *.tres text eol=lf
 *.import text eol=lf
 *.uid text eol=lf
+# lot 672: the Windows export preset reads the same bytes on every machine
+*.cfg text eol=lf
