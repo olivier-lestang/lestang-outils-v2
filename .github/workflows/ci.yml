@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-665.
+    # The ceiling of the living comment is 311-666.
     branches:
       - main
       - pdf-162
@@ -2781,12 +2781,13 @@ jobs:
   # The pinned godot-cpp walks the FetchContent of the root, the
   # extension builds on the band of Windows and the headless
   # Godot of the pin ( lot 652 ) answers the service of the
-  # scene. The job walks its own band: the runner of GitHub
-  # never carries the SDK of the pin.
+  # scene. Lot 666 routes the job by the probe of the
+  # runners and installs the SDK of the pin like the SDK of
+  # Flutter: the tool cache, the house pin, then the archive.
   godot-socle:
-    needs: [changes]
+    needs: [changes, runners]
     if: needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows]
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
     timeout-minutes: 30
     # lot 538: the tail of a red socle rides the ci-log branch,
     # the token of the run needs the write
@@ -2819,6 +2820,98 @@ jobs:
           $version = & $python --version 2>&1
           Add-Content $log "python answers: $version"
           echo "GODOT_PYTHON=$python" >> $env:GITHUB_ENV
+      - name: Install the pinned Godot SDK
+        # lot 666: like the SDK of Flutter, the pin travels with
+        # the repo and the job installs what is missing. The tool
+        # cache answers first, the house pin answers next, the
+        # official archive answers last, verified by the sha256
+        # of the pin. A SDK that answers another version refuses
+        # honestly, the job never runs a wrong Godot.
+        shell: powershell
+        run: |
+          $log = 'godot-socle.txt'
+          Add-Content $log '===== the pinned Godot SDK ====='
+          $pin = Get-Content -Raw -LiteralPath 'tools/ci/godot-pin.json'
+          $versionString = [regex]::Match($pin, '"version_string":\s*"([^"]+)"').Groups[1].Value
+          $sha = [regex]::Match($pin, '"sha256_win64":\s*"([^"]+)"').Groups[1].Value
+          $tag = [regex]::Match($pin, '"release_tag":\s*"([^"]+)"').Groups[1].Value
+          if (-not $versionString -or -not $sha -or -not $tag) {
+            Add-Content $log 'the pin of the Godot SDK is unreadable'
+            Get-Content $log
+            exit 1
+          }
+          $dest = Join-Path $env:RUNNER_TOOL_CACHE ('godot\' + $tag + '\win64')
+          $house = 'C:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe'
+          $godot = $null
+          $cached = Get-ChildItem -LiteralPath $dest -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if ($null -ne $cached) {
+            $exePath = $cached.FullName
+            $got = & $exePath --version 2>&1
+            if ("$got".Trim() -eq $versionString) {
+              $godot = $exePath
+              Add-Content $log "the tool cache answers $got"
+            }
+          }
+          if ($null -eq $godot -and (Test-Path -LiteralPath $house)) {
+            $got = & $house --version 2>&1
+            if ("$got".Trim() -eq $versionString) {
+              $godot = $house
+              Add-Content $log "the house pin answers $got"
+            }
+          }
+          if ($null -eq $godot) {
+            $archive = 'Godot_v' + $tag + '_win64.exe.zip'
+            $url = 'https://github.com/godotengine/godot-builds/releases/download/' + $tag + '/' + $archive
+            $zip = Join-Path $env:RUNNER_TEMP $archive
+            Add-Content $log "downloading $url"
+            Invoke-WebRequest -Uri $url -OutFile $zip
+            $stream = [System.IO.File]::OpenRead($zip)
+            try {
+              $hasher = [System.Security.Cryptography.SHA256]::Create()
+              $got = [System.BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+            } finally {
+              $stream.Dispose()
+            }
+            Add-Content $log "the archive answers $got"
+            if ($got -ne $sha) {
+              Add-Content $log "the sha256 of the pin is $sha"
+              Get-Content $log
+              exit 1
+            }
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+            $candidate = Get-ChildItem -LiteralPath $dest -Recurse -Filter '*console*.exe' |
+              Select-Object -First 1
+            if ($null -eq $candidate) {
+              $candidate = Get-ChildItem -LiteralPath $dest -Recurse -Filter '*.exe' |
+                Select-Object -First 1
+            }
+            if ($null -eq $candidate) {
+              Add-Content $log 'the archive carries no executable'
+              Get-Content $log
+              exit 1
+            }
+            $godot = $candidate.FullName
+            $exePath = $godot
+            $got = & $exePath --version 2>&1
+            if ("$got".Trim() -eq $versionString) {
+              Add-Content $log "the downloaded SDK answers $got"
+            } elseif ("$got".Trim() -eq '') {
+              Add-Content $log 'the archive answers its sha256, its version output is mute'
+            } else {
+              Add-Content $log "the downloaded Godot answers $got, the pin is $versionString"
+              Get-Content $log
+              exit 1
+            }
+          }
+          if ($null -eq $godot) {
+            Add-Content $log 'no SDK of the pin answered'
+            Get-Content $log
+            exit 1
+          }
+          Add-Content $log "GODOT_EXE=$godot"
+          echo "GODOT_EXE=$godot" >> $env:GITHUB_ENV
       - name: Configure the socle of the extension
         shell: powershell
         run: |
@@ -2853,15 +2946,15 @@ jobs:
           if ($ec -ne 0) { Get-Content $log; exit 1 }
           Add-Content $log 'the extension of the socle answered both configs'
       - name: The Godot of the pin answers the scene
-        # lot 652 pinned the SDK on the band, the headless editor
-        # imports the project, walks the check of the socle and
-        # runs the scene of the lot
+        # lot 652 pinned the SDK on the band, lot 666 installs
+        # it like the SDK of Flutter, the headless editor imports
+        # the project, walks the check of the socle and the scene
         shell: powershell
         run: |
           $log = 'godot-socle.txt'
           Add-Content $log '===== the headless Godot answers ====='
-          $godot = 'C:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe'
-          if (-not (Test-Path -LiteralPath $godot)) {
+          $godot = $env:GODOT_EXE
+          if ([string]::IsNullOrEmpty($godot) -or -not (Test-Path -LiteralPath $godot)) {
             Add-Content $log "the pinned Godot is missing on this agent: $godot"
             Get-Content $log
             exit 1
