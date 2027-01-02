@@ -7850,12 +7850,16 @@ void main() {
     test('the house Mac provisions the pinned CMake explicitly', () {
       expect(ci, contains('bash tools/ci/provision_macos_cmake.sh'));
       expect(provision, contains('readonly CMAKE_VERSION="4.5.2"'));
-      expect(provision, contains('0671f83c61d98b3d2888b7300e552a1a747bf74d'));
-      expect(provision, contains('f6385f1255f8c36d5512b0fda8bf954fdbd485aa61a7efadd593ec40ea3d8d35'));
-      expect(provision, contains('HOMEBREW_NO_AUTO_UPDATE=1'));
+      expect(provision, contains('readonly ARCHIVE_SHA256="55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778"'));
+      expect(provision, contains(r'readonly ARCHIVE_URL="https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/${ARCHIVE_NAME}"'));
+      expect(provision, contains('CMake.app/Contents/bin/cmake'));
+      expect(provision, contains('shasum -a 256 -c'));
       expect(provision, contains('Refusing an implicit CMake upgrade'));
+      expect(provision, isNot(contains('FORMULA_')));
+      expect(provision, isNot(contains('brew install')));
       expect(provision, contains(r'CMAKE_BIN=$cmake_bin'));
       expect(provision, contains(r'CTEST_BIN=$ctest_bin'));
+      expect(adr, contains('Kitware macOS universal archive'));
     });
 
     test('the lot ceiling and the version walk to 673', () {
