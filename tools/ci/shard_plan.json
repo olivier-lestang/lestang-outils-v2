@@ -45,7 +45,8 @@
     "image_edge_test.dart",
     "pdf_print_test.dart",
     "browser_import_test.dart",
-    "pdf_names_test.dart"
+    "pdf_names_test.dart",
+    "pdf_file_names_test.dart"
   ],
   "3": [
     "pdf_lots_test.dart",
