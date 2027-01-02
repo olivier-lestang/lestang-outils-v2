@@ -8,6 +8,7 @@
    living comment walks here too (2 sources, 311-582).
     */
 
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/worker_death.dart';
@@ -124,6 +125,110 @@ void main() {
         requestTimeoutOf('open', fileBytes: 100 * 1024 * 1024 * 1024),
         const Duration(minutes: 10),
       );
+    });
+
+    test('the native twin keeps every clock boundary ( lot 656 )', () {
+      const mib = 1024 * 1024;
+      expect(requestTimeoutOf('Open', fileBytes: mib),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open ', fileBytes: mib),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open', fileBytes: mib - 1),
+          const Duration(seconds: 70));
+      expect(requestTimeoutOf('open', fileBytes: mib + 1),
+          const Duration(seconds: 71));
+      expect(requestTimeoutOf('open', fileBytes: 2 * mib - 1),
+          const Duration(seconds: 71));
+      expect(requestTimeoutOf('open', fileBytes: 2 * mib),
+          const Duration(seconds: 72));
+      expect(requestTimeoutOf('open', fileBytes: 529 * mib),
+          const Duration(seconds: 599));
+      expect(requestTimeoutOf('open', fileBytes: 530 * mib),
+          const Duration(minutes: 10));
+      expect(requestTimeoutOf('open', fileBytes: 531 * mib),
+          const Duration(minutes: 10));
+    });
+  });
+
+  group('Lot 661 portable worker death twin', () {
+    int mixByte(int hash, int value) {
+      return ((hash ^ value) * 16777619) & 0xffffffff;
+    }
+
+    int mixInt(int hash, int value) {
+      var remaining = value;
+      var mixed = hash;
+      for (var byte = 0; byte < 8; byte++) {
+        mixed = mixByte(mixed, remaining & 0xff);
+        remaining >>= 8;
+      }
+      return mixed;
+    }
+
+    test('the native twin keeps the exact named and raw reports', () {
+      expect(describeExitCode(0xC0000409),
+          'exit 3221226505 (0xC0000409, STATUS_STACK_BUFFER_OVERRUN)');
+      expect(describeExitCode(-1073740791),
+          'exit -1073740791 (0xC0000409, STATUS_STACK_BUFFER_OVERRUN)');
+      expect(describeExitCode(42), 'exit 42 (0x0000002A)');
+      expect(describeExitCode(-1), 'exit -1 (0xFFFFFFFF)');
+    });
+
+    test('the native and Dart models share one exhaustive digest', () {
+      var digest = 2166136261;
+      var cases = 0;
+
+      void mixReport(int raw) {
+        digest = mixInt(digest, raw);
+        for (final byte in utf8.encode(describeExitCode(raw))) {
+          digest = mixByte(digest, byte);
+        }
+        digest = mixByte(digest, 0);
+        cases++;
+      }
+
+      const word = 0x100000000;
+      for (var code = 0; code < 65536; code++) {
+        mixReport(code);
+        mixReport(code - word);
+        mixReport(code + word);
+      }
+      const namedBases = [
+        0xC0000409,
+        0xC0000005,
+        0xE06D7363,
+        0xC00000FD,
+        0xC0000017,
+        0xC0000135,
+        0xC0000142,
+        0x80000003,
+        0x80000000,
+        0xFFFFFFFF,
+        0x7FFFFFFF,
+      ];
+      for (final base in namedBases) {
+        mixReport(base);
+        mixReport(base - word);
+        mixReport(base + word);
+      }
+      const extremes = [
+        -0x7FFFFFFFFFFFFFFF - 1,
+        -0x100000001,
+        -0x100000000,
+        -1,
+        0,
+        1,
+        0xFFFFFFFF,
+        0x100000000,
+        0x100000001,
+        0x7FFFFFFFFFFFFFFF,
+      ];
+      for (final raw in extremes) {
+        mixReport(raw);
+      }
+
+      expect(cases, 196651);
+      expect(digest, 0x76a12d80);
     });
   });
 }

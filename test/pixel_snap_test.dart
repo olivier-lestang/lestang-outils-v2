@@ -2,6 +2,8 @@
    pinned by the contract: fontSize x factor = a whole physical pixel,
    at every ratio the windows of the three platforms walk ( 1.0, 1.25,
    1.5, 2.0 ). */
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderBox;
 import 'package:flutter_test/flutter_test.dart';
@@ -286,4 +288,143 @@ void main() {
       expect(snapPx(12, double.infinity), 12);
     });
   });
+
+  group('Lot 663: the C++ pixel snap twin matches Dart', () {
+    List<int> canonicalDouble(double value) {
+      if (value.isNaN) return <int>[0];
+      if (value.isInfinite) return <int>[value.isNegative ? 2 : 1];
+      final bytes = ByteData(8);
+      bytes.setFloat64(0, value, Endian.little);
+      return <int>[
+        3,
+        ...List<int>.generate(8, (index) => bytes.getUint8(index)),
+      ];
+    }
+
+    int mixByte(int hash, int value) =>
+        ((hash ^ value) * 16777619) & 0xffffffff;
+
+    int mixDouble(int hash, double value) {
+      for (final byte in canonicalDouble(value)) {
+        hash = mixByte(hash, byte);
+      }
+      return hash;
+    }
+
+    int mixReport(int hash, int tag, double left, double right,
+        double output) {
+      hash = mixByte(hash, tag);
+      hash = mixDouble(hash, left);
+      hash = mixDouble(hash, right);
+      hash = mixDouble(hash, output);
+      return mixByte(hash, 0);
+    }
+
+    final snapFixed = <List<double>>[
+      [12.375, 1.0],
+      [12.5, 1.0],
+      [-12.5, 1.0],
+      [12.25, 2.0],
+      [12.26, 2.0],
+      [9.6, 1.25],
+      [10.0, 1.25],
+      [10.1, 1.25],
+      [0.49, 1.0],
+      [0.5, 1.0],
+      [-0.5, 1.0],
+      [-0.49, 1.0],
+      [1e20, 1.5],
+      [1e-20, 1.5],
+      [-0.0, 1.0],
+      [12.0, 0.0],
+      [12.0, -1.0],
+      [12.0, double.nan],
+      [12.0, double.infinity],
+      [12.0, double.negativeInfinity],
+      [12.0, -0.0],
+      [double.nan, 1.0],
+      [double.infinity, 1.0],
+      [double.negativeInfinity, 1.0],
+    ];
+    final inkFixed = <List<double>>[
+      [11.0, 1.0],
+      [11.0, 1.5],
+      [10.0, 1.25],
+      [12.0, 2.0],
+      [11.0, 0.0],
+      [11.0, -1.0],
+      [11.0, double.nan],
+      [11.0, double.infinity],
+      [0.0, 1.0],
+      [-0.0, 1.0],
+      [double.nan, 1.0],
+      [double.infinity, 1.0],
+      [double.negativeInfinity, 1.0],
+    ];
+    final hairFixed = <double>[
+      1.0,
+      1.5,
+      2.0,
+      0.0,
+      -0.0,
+      -1.0,
+      double.nan,
+      double.infinity,
+      double.negativeInfinity,
+    ];
+    const inkSizes = <double>[10.0, 11.0, 12.0, 13.0, 15.0, 16.0];
+
+    test('the portable examples keep ties, invalid ratios and signed zero', () {
+      expect(snapPx(-12.5, 1.0), -13.0);
+      expect(snapPx(-0.0, 1.0).isNegative, isTrue);
+      expect(snapPx(12.0, 0.0), 12.0);
+      expect(snapPx(12.0, -0.0), 12.0);
+      expect(snapPx(12.0, double.nan), 12.0);
+      expect(snapPx(12.0, double.infinity), 12.0);
+      expect(snappedInkHeight(11.0, 1.0), 12.0 / 11.0);
+      expect(hairlineOf(0.0), double.infinity);
+      expect(hairlineOf(-0.0), double.negativeInfinity);
+      expect(kInkCenteredHeight, 1.125);
+    });
+
+    test('the exhaustive native and Dart digest is 0xf777f53a', () {
+      var digest = 2166136261;
+      var cases = 0;
+      void report(int tag, double left, double right, double output) {
+        digest = mixReport(digest, tag, left, right, output);
+        cases++;
+      }
+
+      for (final pair in snapFixed) {
+        report(0, pair[0], pair[1], snapPx(pair[0], pair[1]));
+      }
+      for (var i = -160; i <= 160; i++) {
+        for (var j = 1; j <= 32; j++) {
+          final logical = i / 8.0;
+          final dpr = j / 8.0;
+          report(0, logical, dpr, snapPx(logical, dpr));
+        }
+      }
+      for (final pair in inkFixed) {
+        report(1, pair[0], pair[1], snappedInkHeight(pair[0], pair[1]));
+      }
+      for (final size in inkSizes) {
+        for (var j = 1; j <= 32; j++) {
+          final dpr = j / 8.0;
+          report(1, size, dpr, snappedInkHeight(size, dpr));
+        }
+      }
+      for (final dpr in hairFixed) {
+        report(2, dpr, 0.0, hairlineOf(dpr));
+      }
+      for (var j = 1; j <= 32; j++) {
+        final dpr = j / 8.0;
+        report(2, dpr, 0.0, hairlineOf(dpr));
+      }
+
+      expect(cases, 10542);
+      expect(digest, 0xf777f53a);
+    });
+  });
+
 }

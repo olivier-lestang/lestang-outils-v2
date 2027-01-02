@@ -187,6 +187,10 @@ void main() {
     expect(prefetchNeighbours(5, 5), [4]);
     expect(prefetchNeighbours(2, 5), [3, 1]);
     expect(prefetchNeighbours(0, 5), isEmpty);
+    /* lot 655: the native twin preserves the current upper-bound behavior
+       too; a synchronized policy fix belongs to a later lot. */
+    expect(prefetchNeighbours(6, 5), [5]);
+    expect(prefetchNeighbours(7, 5), [6]);
   });
 
   test('the idle sleep walks after the timeout alone ( lot 245 )', () {
@@ -208,6 +212,12 @@ void main() {
             now: now,
             timeout: const Duration(minutes: 10)),
         isFalse);
+    expect(
+        idleSleepDue(
+            anyOpen: false,
+            lastActivity: now.subtract(const Duration(minutes: 5)),
+            now: now),
+        isTrue);
   });
 
   test('the queue of the tiles keeps the stage in front ( lot 463 )', () {
@@ -217,4 +227,83 @@ void main() {
     expect(queueIndexFor(const [0, 2], 1), 1);
     expect(queueIndexFor(const [1, 1, 1], 1), 3);
   });
+
+  test('the exhaustive small-pool digest matches the C++ twin ( lot 655 )',
+      () {
+    /* FNV-1a over four little-endian bytes of every input and answer. The
+       native smoke walks the same 242256 cases and pins the same digest. */
+    int mix(int hash, int value) {
+      var remaining = value & 0xffffffff;
+      var mixed = hash;
+      for (var byte = 0; byte < 4; byte++) {
+        mixed ^= remaining & 0xff;
+        mixed = (mixed * 16777619) & 0xffffffff;
+        remaining >>= 8;
+      }
+      return mixed;
+    }
+
+    var digest = 2166136261;
+    var cases = 0;
+    for (var count = 0; count <= 3; count++) {
+      for (var front = -1; front <= count; front++) {
+        for (var pri = 0; pri <= 2; pri++) {
+          for (var hasBits = 0; hasBits < (1 << count); hasBits++) {
+            final hasDoc = List<bool>.generate(
+                count, (i) => (hasBits & (1 << i)) != 0);
+            for (var deadBits = 0;
+                deadBits < (1 << count);
+                deadBits++) {
+              final dead = List<bool>.generate(
+                  count, (i) => (deadBits & (1 << i)) != 0);
+              for (var pendingCode = 0;
+                  pendingCode < _pow3(count);
+                  pendingCode++) {
+                var remainingCode = pendingCode;
+                final pending = List<int>.generate(count, (_) {
+                  final value = remainingCode % 3;
+                  remainingCode ~/= 3;
+                  return value;
+                });
+                for (var ableCode = -1;
+                    ableCode < (1 << count);
+                    ableCode++) {
+                  final List<bool>? able = ableCode < 0
+                      ? null
+                      : List<bool>.generate(count,
+                          (i) => (ableCode & (1 << i)) != 0);
+                  final result = pickShard(
+                      front: front,
+                      pri: pri,
+                      hasDoc: hasDoc,
+                      dead: dead,
+                      pending: pending,
+                      able: able);
+                  digest = mix(digest, count);
+                  digest = mix(digest, front);
+                  digest = mix(digest, pri);
+                  digest = mix(digest, hasBits);
+                  digest = mix(digest, deadBits);
+                  digest = mix(digest, pendingCode);
+                  digest = mix(digest, ableCode);
+                  digest = mix(digest, result);
+                  cases++;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(cases, 242256);
+    expect(digest, 0xaa8f77b5);
+  });
+}
+
+int _pow3(int exponent) {
+  var value = 1;
+  for (var i = 0; i < exponent; i++) {
+    value *= 3;
+  }
+  return value;
 }
