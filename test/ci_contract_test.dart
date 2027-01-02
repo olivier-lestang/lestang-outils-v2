@@ -7579,8 +7579,8 @@ void main() {
 
     test('the Nexus route is optional and keeps a GitHub fallback', () {
       expect(nexusJob, contains("if: runner.environment == 'self-hosted' && vars.NEXUS_URL != ''"));
-      expect(nexusJob, contains('NEXUS_URL: ${{ vars.NEXUS_URL }}'));
-      expect(nexusJob, contains('NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}'));
+      expect(nexusJob, contains(r'NEXUS_URL: ${{ vars.NEXUS_URL }}'));
+      expect(nexusJob, contains(r'NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}'));
       expect(nexusJob, contains('repository/lestang-artifacts'));
       expect(nexusJob, contains('continue-on-error: true'));
       expect(nexusJob, contains('uses: actions/upload-artifact@v4'));
