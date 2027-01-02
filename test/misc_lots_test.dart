@@ -1617,3 +1617,428 @@ void main() {
   group('Lot 602', () {
     /* Lot 602: the search leaves the pool and rides the macos_worker
        channel with the query of the ask. The facade shape-checks the
+       search answer, a mismatch or a hostile shape is an honest
+       refusal, never a guessed hit list. */
+
+    test('the search shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 700.0, 240.0, 724.0],
+            ],
+          },
+          <String, dynamic>{
+            'page': 1,
+            'start': 30,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 650.0, 240.0, 674.0],
+            ],
+          },
+        ],
+      };
+      final hits = nativeSearchOf(answer);
+      expect(hits, isA<List<SearchHit>>());
+      expect(hits!.length, 2);
+      expect(hits[0].page, 1);
+      expect(hits[0].start, 0);
+      expect(hits[0].length, 7);
+      expect(hits[1].start, 30);
+      expect(
+          hits[0].rects,
+          isA<List<List<double>>>()
+              .having((r) => r.length, 'length', 1)
+              .having((r) => r[0], 'first rect',
+                  [100.0, 700.0, 240.0, 724.0]));
+      /* a kind mismatch or a structure kind is a refusal */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'hits': <dynamic>[],
+      }), isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': false,
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      expect(nativeSearchOf(<String, dynamic>{
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': 1,
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      /* the hits must be a list, anything else is a refusal */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <String, dynamic>{'hostile': 1},
+      }), isNull);
+      /* a hostile hit walks the domain parse, the honest answer keeps
+         only the hits that parse */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[],
+          },
+          <String, dynamic>{'page': 'hostile'},
+        ],
+      })!.length, 1);
+    });
+
+    test('the read request stays thin and carries the query only on ask',
+        () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'outline');
+      expect(bare.query, isNull);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      const searched = MacosWorkerReadRequest(
+          path: '/tmp/document.pdf', kind: 'search', query: 'Lestang');
+      expect(searched.toMap()['query'], 'Lestang');
+      /* the thin contract keeps its shape */
+      expect(searched.toMap().containsKey('workerPath'), isFalse);
+      expect(searched.toMap().containsKey('bookmark'), isFalse);
+      expect(searched.toMap().containsKey('page'), isFalse);
+    });
+
+    test('the read result parses the hits of the search kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 700.0, 240.0, 724.0],
+            ],
+          },
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the search hits',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'search');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the search hits');
+      expect(read.structure, isA<List<dynamic>>());
+      expect((read.structure as List<dynamic>).length, 1);
+    });
+  });
+
+  group('Lot 603', () {
+    /* Lot 603: the trust scan leaves the pool and rides the
+       macos_worker channel with the docinfo kind. The facade
+       shape-checks the scan answer, a mismatch or a hostile
+       shape is an honest refusal, never a guessed scan. */
+
+    test('the trust scan shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': <String, dynamic>{
+          'title': 'Lestang probe',
+          'producer': 'Lestang worker',
+          'encrypted': false,
+          'pageCount': 1,
+        },
+      };
+      final info = nativeDocInfoOf(answer);
+      expect(info, isA<Map<String, dynamic>>());
+      expect(info!['title'], 'Lestang probe');
+      expect(info['producer'], 'Lestang worker');
+      expect(info['encrypted'], isFalse);
+      expect(info['pageCount'], 1);
+      /* a kind mismatch or a read kind is a refusal */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'text',
+            'info': <String, dynamic>{'title': 'Lestang probe'},
+          }),
+          isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': false,
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': 1,
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      /* the info must be a map, anything else is a refusal */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+            'info': 'hostile',
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+          }),
+          isNull);
+    });
+
+    test('the read request stays thin and carries no page and no query '
+        'on the docinfo ask', () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'docinfo');
+      expect(bare.page, isNull);
+      expect(bare.query, isNull);
+      expect(bare.toMap().containsKey('page'), isFalse);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      /* the thin contract keeps its shape */
+      expect(bare.toMap().containsKey('workerPath'), isFalse);
+      expect(bare.toMap().containsKey('bookmark'), isFalse);
+      expect(bare.toMap()['kind'], 'docinfo');
+    });
+
+    test('the read result parses the info of the docinfo kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': <String, dynamic>{
+          'title': 'Lestang probe',
+          'producer': 'Lestang worker',
+          'encrypted': false,
+          'pageCount': 1,
+        },
+        'errorCode': 'none',
+        'message': 'the supervised job read the trust scan',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'docinfo');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the trust scan');
+      expect(read.info, isA<Map<String, dynamic>>());
+      expect(read.info!['title'], 'Lestang probe');
+      /* a hostile info shape stays null */
+      final hostile = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': 'hostile',
+      });
+      expect(hostile.info, isNull);
+    });
+  });
+
+  group('Lot 605', () {
+    /* Lot 605: the signatures leave the pool and ride the
+       macos_worker channel with the signatures kind and its trusted
+       fingerprints. The facade shape-checks the verdict list, a
+       mismatch or a hostile shape is an honest refusal, never a
+       guessed verdict. */
+
+    test('the signatures shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': <dynamic>[
+          <String, dynamic>{
+            'valid': true,
+            'reason': 'ok',
+            'signer': 'CN=Lestang Probe Leaf',
+            'issuer': 'CN=Lestang Root',
+            'notBefore': '2026-01-01T00:00:00.000Z',
+            'notAfter': '2049-01-01T00:00:00.000Z',
+            'signedAt': '2026-12-25T00:00:00.000Z',
+            'certFingerprint': '1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad',
+            'trusted': true,
+          },
+        ],
+      };
+      final list = nativeSignaturesOf(answer);
+      expect(list, isA<List<PdfSignatureInfo>?>());
+      expect(list!.length, 1);
+      expect(list.first.valid, isTrue);
+      expect(list.first.reason, 'ok');
+      expect(list.first.signer, 'CN=Lestang Probe Leaf');
+      expect(list.first.trusted, isTrue);
+      /* a kind mismatch or a read kind is a refusal */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': false,
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': 1,
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      /* the verdicts must be a list, anything else is a refusal */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'signatures',
+            'signatures': 'hostile',
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'signatures',
+          }),
+          isNull);
+    });
+
+    test('the read request stays thin and carries the trusted list of '
+        'the signatures ask', () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'signatures');
+      expect(bare.page, isNull);
+      expect(bare.query, isNull);
+      expect(bare.trusted, isNull);
+      expect(bare.toMap().containsKey('page'), isFalse);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      expect(bare.toMap().containsKey('trusted'), isFalse);
+      /* the thin contract keeps its shape */
+      expect(bare.toMap().containsKey('workerPath'), isFalse);
+      expect(bare.toMap().containsKey('bookmark'), isFalse);
+      expect(bare.toMap()['kind'], 'signatures');
+      const trusted = MacosWorkerReadRequest(
+          path: '/tmp/document.pdf',
+          kind: 'signatures',
+          trusted: <String>['198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde']);
+      expect(trusted.trusted!.length, 1);
+      expect(trusted.toMap()['trusted'], <String>['198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde']);
+      expect(trusted.toMap().containsKey('workerPath'), isFalse);
+      expect(trusted.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the read result parses the signatures of the signatures kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': <dynamic>[
+          <String, dynamic>{
+            'valid': true,
+            'reason': 'ok',
+            'signer': 'CN=Lestang Probe Leaf',
+            'issuer': 'CN=Lestang Root',
+            'notBefore': '2026-01-01T00:00:00.000Z',
+            'notAfter': '2049-01-01T00:00:00.000Z',
+            'signedAt': '2026-12-25T00:00:00.000Z',
+            'certFingerprint': '1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad',
+            'trusted': true,
+          },
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the signatures',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'signatures');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the signatures');
+      expect(read.signatures, isA<List>());
+      /* a hostile signatures shape stays null */
+      final hostile = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': 'hostile',
+      });
+      expect(hostile.signatures, isNull);
+    });
+  });
+
+  /* Lot 645: the native producer owns BGRA order, alpha and top-down
+     orientation. Dart validates the descriptor without transforming a
+     byte, and refuses truncated, padded or mislabeled payloads. */
+  group('the native BGRA contract refuses every mismatch ( lot 645 )', () {
+    test('an exact packed top-down payload is accepted unchanged', () {
+      final bytes = Uint8List.fromList([
+        10, 20, 30, 255, 40, 50, 60, 255,
+        70, 80, 90, 255, 100, 110, 120, 255,
+      ]);
+      expect(
+          nativeBgraTileOk(bytes, 2, 2, 8, 'bgra8888', 'top-down'),
+          isTrue);
+      expect(bytes, [
+        10, 20, 30, 255, 40, 50, 60, 255,
+        70, 80, 90, 255, 100, 110, 120, 255,
+      ]);
+    });
+
+    test('truncated, trailing, padded and mislabeled payloads are refused', () {
+      final bytes = Uint8List(16);
+      expect(nativeBgraTileOk(Uint8List(15), 2, 2, 8,
+          'bgra8888', 'top-down'), isFalse);
+      expect(nativeBgraTileOk(Uint8List(17), 2, 2, 8,
+          'bgra8888', 'top-down'), isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 12, 'bgra8888', 'top-down'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 8, 'rgba8888', 'top-down'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 8, 'bgra8888', 'bottom-up'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 0, 2, 0, 'bgra8888', 'top-down'),
+          isFalse);
+    });
+
+    test('the channel metadata decodes beside the payload', () {
+      final result = MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'outputWidthPx': 2,
+        'outputHeightPx': 2,
+        'outputStrideBytes': 8,
+        'outputPixelFormat': 'bgra8888',
+        'outputOrientation': 'top-down',
+        'bitmapBytes': Uint8List(16),
+      });
+      expect(result.widthPx, 2);
+      expect(result.heightPx, 2);
+      expect(result.strideBytes, 8);
+      expect(result.pixelFormat, 'bgra8888');
+      expect(result.orientation, 'top-down');
+      expect(result.bytes?.length, 16);
+    });
+  });
+
+}
