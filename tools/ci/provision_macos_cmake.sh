@@ -55,7 +55,7 @@ else
   curl --fail --silent --show-error --location "$FORMULA_URL" --output "$formula"
   printf '%s  %s\n' "$FORMULA_SHA256" "$formula" | shasum -a 256 -c
   echo "Installing the pinned CMake $CMAKE_VERSION formula on the house Mac"
-  HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" install --formula "$formula"
+  HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" install --formula "$FORMULA_URL"
   cmake_prefix=$("$brew_bin" --prefix cmake)
   cmake_bin="$cmake_prefix/bin/cmake"
 fi
