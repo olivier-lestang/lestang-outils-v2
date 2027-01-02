@@ -5,6 +5,7 @@
 #include "prefs_union.h"
 #include "resource_limits.h"
 #include "respawn_policy.h"
+#include "security_log_path.h"
 #include "worker_death.h"
 #include "worker_measurement.h"
 #include "worker_timeouts.h"
@@ -989,6 +990,132 @@ int main() {
 
     Pin("the portable machine profile matches all 5952 scenarios",
         cases == 5952u && digest == 0xda4ff092u);
+  }
+
+  {
+    using lestang::security::SecurityLogPathOf;
+
+    const auto windows = SecurityLogPathOf(
+        "windows", "C:\\Users\\olivl\\AppData\\Roaming",
+        std::nullopt, std::nullopt);
+    Pin("the Windows security log keeps its roaming path",
+        windows.has_value() &&
+        *windows == "C:\\Users\\olivl\\AppData\\Roaming\\Lestang Outils\\security.log");
+    const auto linux_state = SecurityLogPathOf(
+        "linux", std::nullopt, "/home/user", "/tmp/state");
+    const auto linux_home = SecurityLogPathOf(
+        "linux", std::nullopt, "/", "");
+    Pin("the Linux state wins and the home fallback keeps its slashes",
+        linux_state.has_value() &&
+        *linux_state == "/tmp/state/lestang/security.log" &&
+        linux_home.has_value() &&
+        *linux_home == "//.local/state/lestang/security.log");
+    const auto unicode = SecurityLogPathOf(
+        "windows", "\xC3\xA9", std::nullopt, std::nullopt);
+    const auto unsupported = SecurityLogPathOf(
+        "android", "X", "/data", "/state");
+    Pin("the path twin preserves UTF-8 and unsupported platforms",
+        unicode.has_value() &&
+        *unicode == "\xC3\xA9\\Lestang Outils\\security.log" &&
+        !unsupported.has_value());
+
+    std::uint32_t digest = 2166136261u;
+    std::uint64_t cases = 0;
+    const auto mix_byte = [&digest](std::uint32_t value) {
+      digest ^= value;
+      digest *= 16777619u;
+    };
+    const auto mix_u64 = [&](std::uint64_t value) {
+      for (int index = 0; index < 8; ++index) {
+        mix_byte(value & 0xffu);
+        value >>= 8;
+      }
+    };
+    const auto mix_string = [&](const std::string& value) {
+      mix_u64(value.size());
+      for (const unsigned char byte : value) mix_byte(byte);
+    };
+    const auto mix_optional_string =
+        [&](const std::optional<std::string>& value) {
+          if (!value.has_value()) {
+            mix_byte(0u);
+          } else {
+            mix_byte(1u);
+            mix_string(*value);
+          }
+        };
+    const auto mix_case = [&](const std::string& platform,
+                              const std::optional<std::string>& appdata,
+                              const std::optional<std::string>& home,
+                              const std::optional<std::string>& state,
+                              const std::optional<std::string>& output) {
+      mix_string(platform);
+      mix_optional_string(appdata);
+      mix_optional_string(home);
+      mix_optional_string(state);
+      mix_optional_string(output);
+    };
+
+    const std::array<std::string, 9> platforms{{
+        "windows", "macos", "linux", "android", "ios", "", "Windows",
+        " linux ", "unknown",
+    }};
+    const std::array<std::optional<std::string>, 8> appdata_values{{
+        std::nullopt, "", "C:\\Users\\olivl\\AppData\\Roaming", "C:\\",
+        "relative", "\xC3\xA9", "A B", "X",
+    }};
+    const std::array<std::optional<std::string>, 8> home_values{{
+        std::nullopt, "", "/Users/olivl", "/home/user", "/", "relative",
+        "\xC3\xA9", "A B",
+    }};
+    const std::array<std::optional<std::string>, 8> state_values{{
+        std::nullopt, "", "/home/user/.local/state", "/tmp/state", "/",
+        "relative", "\xC3\xA9", "A B",
+    }};
+    for (const auto& platform : platforms) {
+      for (const auto& appdata : appdata_values) {
+        for (const auto& home : home_values) {
+          for (const auto& state : state_values) {
+            const auto output =
+                SecurityLogPathOf(platform, appdata, home, state);
+            mix_byte(1u);
+            mix_case(platform, appdata, home, state, output);
+            ++cases;
+          }
+        }
+      }
+    }
+
+    struct PathCase {
+      std::string platform;
+      std::optional<std::string> appdata;
+      std::optional<std::string> home;
+      std::optional<std::string> state;
+    };
+    const std::array<PathCase, 12> directed{{
+        {"windows", "C:\\", std::nullopt, std::nullopt},
+        {"windows", "\xC3\xA9", std::nullopt, std::nullopt},
+        {"macos", std::nullopt, "/", std::nullopt},
+        {"macos", std::nullopt, "\xC3\xA9", std::nullopt},
+        {"linux", std::nullopt, "/ignored", "/"},
+        {"linux", std::nullopt, "/", ""},
+        {"linux", std::nullopt, "relative", "relative"},
+        {"linux", "C:\\ignored", "/home/user", std::nullopt},
+        {"android", "X", "/data", "/state"},
+        {"", "X", "/data", "/state"},
+        {"Windows", "X", "/data", "/state"},
+        {" linux ", "X", "/data", "/state"},
+    }};
+    for (const auto& test : directed) {
+      const auto output = SecurityLogPathOf(
+          test.platform, test.appdata, test.home, test.state);
+      mix_byte(2u);
+      mix_case(test.platform, test.appdata, test.home, test.state, output);
+      ++cases;
+    }
+
+    Pin("the portable security log path matches all 4620 scenarios",
+        cases == 4620u && digest == 0x185c4f20u);
   }
 
   if (g_failures != 0) {
