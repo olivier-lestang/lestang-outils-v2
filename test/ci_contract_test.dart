@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (106 pins of 311-670).
+   the living comment walks here too (107 pins of 311-670).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -7592,6 +7592,48 @@ void main() {
       expect(ci, contains('311-670'));
       expect(pubspec, contains('1.7.27+350'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 12);
+    });
+  });
+
+  group('Lot 668 CI pins the portable power parser twins', () {
+    /* Lot 668: the pure power parsers have C++17 and Dart twins.
+       The OS probes and the Dart production stay unchanged. The
+       existing ceiling remains 311-670 and the version 1.7.27+350. */
+    final header = File('native/common/power_parsers.h').readAsStringSync();
+    final smoke = File('native/common/resource_limits_smoke.cpp')
+        .readAsStringSync();
+    final powerTest = File('test/power_battery_test.dart').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+
+    test('the native header and both executable twins are pinned', () {
+      expect(header, contains('inline PowerSource ParseSysStatus'));
+      expect(header, contains('inline PowerSource ParsePmsetBatt'));
+      expect(header, contains('inline PowerSource ParseWinPowerLine'));
+      expect(header, contains('inline std::optional<BatteryInfo> ParseBatteryMap'));
+      expect(header, contains('inline std::optional<int> ParseSysCapacity'));
+      expect(header, contains('inline std::optional<int> ParsePmsetPercent'));
+      expect(header, contains('inline std::optional<int> ParseWinChargeRemaining'));
+      expect(smoke, contains('#include "power_parsers.h"'));
+      expect(smoke, contains('cases == 3462u && digest == 0x5ea5582eu'));
+      expect(powerTest, contains('expect(cases, 3462);'));
+      expect(powerTest, contains('expect(digest, 0x5ea5582e);'));
+    });
+
+    test('the same seven families feed both canonical digests', () {
+      for (var family = 1; family <= 7; family++) {
+        expect(smoke, contains('mix_byte(${family}u);'));
+        expect(powerTest, contains('mixByte($family);'));
+      }
+      expect(smoke, contains('mix_string(value);'));
+      expect(powerTest, contains('utf8.encode(value)'));
+    });
+
+    test('the existing CI ceiling, version and required jobs stay pinned', () {
+      expect(ci, contains('311-670'));
+      expect(pubspec, contains('1.7.27+350'));
+      expect(ci, contains('  nexus-smoke:'));
+      expect(ci, contains('  godot-socle:'));
     });
   });
 
