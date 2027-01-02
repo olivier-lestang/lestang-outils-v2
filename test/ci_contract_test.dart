@@ -7771,6 +7771,7 @@ void main() {
     final adr = File('docs/adr/0022-godot-multiplatform-socle.md').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final pubspec = File('pubspec.yaml').readAsStringSync();
+    final provision = File('tools/ci/provision_macos_cmake.sh').readAsStringSync();
     final linuxJob = ci.split('  godot-socle-linux:')[1].split('  godot-socle-macos:')[0];
     final macosJob = ci.split('  godot-socle-macos:')[1];
 
@@ -7844,6 +7845,17 @@ void main() {
       expect(macosJob, contains('liblestang_extension.macos.template_debug.dylib'));
       expect(macosJob, contains('liblestang_extension.macos.template_release.dylib'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 14);
+    });
+
+    test('the house Mac provisions the pinned CMake explicitly', () {
+      expect(ci, contains('bash tools/ci/provision_macos_cmake.sh'));
+      expect(provision, contains('readonly CMAKE_VERSION="4.5.2"'));
+      expect(provision, contains('0671f83c61d98b3d2888b7300e552a1a747bf74d'));
+      expect(provision, contains('f6385f1255f8c36d5512b0fda8bf954fdbd485aa61a7efadd593ec40ea3d8d35'));
+      expect(provision, contains('HOMEBREW_NO_AUTO_UPDATE=1'));
+      expect(provision, contains('Refusing an implicit CMake upgrade'));
+      expect(provision, contains('CMAKE_BIN=$cmake_bin'));
+      expect(provision, contains('CTEST_BIN=$ctest_bin'));
     });
 
     test('the lot ceiling and the version walk to 673', () {
