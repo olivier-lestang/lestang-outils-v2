@@ -1,0 +1,6 @@
+2027-01-02T19:35:46.290 sandbox: the native PDF worker keeps strict handles
+2027-01-02T19:35:46.291 desktop| name=Service-0x0-3e4$\LestangPdfWorker-26ffe885fb9f3a9e0ea49c71c168b2cf sddl=D:P(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;NS)(A;;CCDCLO;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827) stationSddl=D:(A;;WPRC;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;;DCLCSWWPDTSDRCWDWO;;;NS)(A;OINPIO;CCDCLCSWDTLOSDRCWDWO;;;NS)(A;;CR;;;BA)(A;OINPIO;CCDTLO;;;BA)
+2027-01-02T19:35:46.322 stdio| pid=2832 input=pipe output=pipe error=pipe inherited=2 strict=default console=detached
+2027-01-02T19:35:46.322 loader-mode|2832|0
+2027-01-02T19:35:46.322 sandbox: the child wears strict handles: on
+2027-01-02T19:35:46.323 sandbox: child mitigation systemCalls=0 imageLoad=0
