@@ -12,6 +12,7 @@ import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
+import 'package:lestang_outils/pdf_editor/model/signature_status.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show readSignaturesRaw;
 
@@ -387,4 +388,167 @@ void main() {
     expect(info.signer, 'CN=Lestang Probe Leaf');
     expect(info.notAfter, '2049-01-01T00:00:00.000Z');
   });
+
+  group('Lot 660 portable signature status twin', () {
+    int fnv(int hash, int value) {
+      var remaining = value;
+      var mixed = hash;
+      for (var byte = 0; byte < 8; byte++) {
+        mixed ^= remaining & 0xff;
+        mixed = (mixed * 16777619) & 0xffffffff;
+        remaining >>= 8;
+      }
+      return mixed;
+    }
+
+    test('the exact statuses and the save boundary stay explicit', () {
+      expect(byteRangeCoversAll([0, 1, 0, 2], 2), isTrue);
+      expect(byteRangeCoversAll([0, 0, -1, 3], 2), isTrue);
+      expect(byteRangeCoversAll([0, 0, 2], 2), isFalse);
+      expect(sigStatusOf([], 0, []), 'none');
+      expect(
+          sigStatusOf([
+            {'byteRange': [0, 1, 0, 2]}
+          ], 2, [true]),
+          'valid');
+      expect(
+          sigStatusOf([
+            {'byteRange': [0, 1, 0, 2]}
+          ], 2, [false]),
+          'partial');
+      expect(needsIncrementalSave('none', false), isFalse);
+      expect(needsIncrementalSave('none', true), isTrue);
+      expect(needsIncrementalSave('valid', false), isTrue);
+      expect(needsIncrementalSave('partial', false), isTrue);
+      expect(needsIncrementalSave('NONE', false), isTrue);
+    });
+
+    test('the native and Dart statuses share one exhaustive digest', () {
+      var digest = 2166136261;
+      var rangeCases = 0;
+      var statusCases = 0;
+      var saveCases = 0;
+      const rangeValues = [-1, 0, 1, 2];
+      const rangeFiles = [-1, 0, 1, 2, 3, 4];
+      for (var length = 0; length <= 5; length++) {
+        final combinations = _signaturePow(4, length);
+        for (var code = 0; code < combinations; code++) {
+          final range = _signatureDigits(code, length, 4)
+              .map((digit) => rangeValues[digit])
+              .toList();
+          for (var fileIndex = 0;
+              fileIndex < rangeFiles.length;
+              fileIndex++) {
+            final covers =
+                byteRangeCoversAll(range, rangeFiles[fileIndex]);
+            for (final value in [
+              0,
+              length,
+              code,
+              fileIndex,
+              covers ? 1 : 0,
+            ]) {
+              digest = fnv(digest, value);
+            }
+            rangeCases++;
+          }
+        }
+      }
+
+      const options = <List<int>>[
+        [],
+        [0, 0, 0, 0],
+        [0, 1, 0, 2],
+        [1, 0, 0, 2],
+        [0, 0, 1, 1],
+        [0, 0, -1, 3],
+        [0, 0, 2],
+      ];
+      const statusFiles = [0, 2, 3];
+      for (var rawLength = 0; rawLength <= 3; rawLength++) {
+        final rawCombinations = _signaturePow(7, rawLength);
+        for (var rawCode = 0; rawCode < rawCombinations; rawCode++) {
+          final raw = <Map<String, dynamic>>[
+            for (final digit in _signatureDigits(rawCode, rawLength, 7))
+              {'byteRange': options[digit]},
+          ];
+          for (var verdictLength = 0;
+              verdictLength <= 3;
+              verdictLength++) {
+            final verdictCombinations = _signaturePow(2, verdictLength);
+            for (var verdictCode = 0;
+                verdictCode < verdictCombinations;
+                verdictCode++) {
+              final verified = _signatureDigits(
+                      verdictCode, verdictLength, 2)
+                  .map((digit) => digit == 1)
+                  .toList();
+              for (var fileIndex = 0;
+                  fileIndex < statusFiles.length;
+                  fileIndex++) {
+                final status =
+                    sigStatusOf(raw, statusFiles[fileIndex], verified);
+                final statusCode =
+                    status == 'none' ? 0 : (status == 'valid' ? 1 : 2);
+                for (final value in [
+                  1,
+                  rawLength,
+                  rawCode,
+                  verdictLength,
+                  verdictCode,
+                  fileIndex,
+                  statusCode,
+                ]) {
+                  digest = fnv(digest, value);
+                }
+                statusCases++;
+              }
+            }
+          }
+        }
+      }
+
+      const statuses = ['none', 'valid', 'partial', 'NONE'];
+      for (var statusIndex = 0;
+          statusIndex < statuses.length;
+          statusIndex++) {
+        for (final certified in [false, true]) {
+          final incremental =
+              needsIncrementalSave(statuses[statusIndex], certified);
+          for (final value in [
+            2,
+            statusIndex,
+            certified ? 1 : 0,
+            incremental ? 1 : 0,
+          ]) {
+            digest = fnv(digest, value);
+          }
+          saveCases++;
+        }
+      }
+
+      expect(rangeCases, 8190);
+      expect(statusCases, 18000);
+      expect(saveCases, 8);
+      expect(digest, 0xa1cee45c);
+    });
+  });
+}
+
+List<int> _signatureDigits(int code, int length, int base) {
+  final digits = <int>[];
+  var cursor = code;
+  for (var i = 0; i < length; i++) {
+    digits.add(cursor % base);
+    cursor ~/= base;
+  }
+  return digits;
+}
+
+int _signaturePow(int base, int exponent) {
+  var value = 1;
+  for (var i = 0; i < exponent; i++) {
+    value *= base;
+  }
+  return value;
 }
