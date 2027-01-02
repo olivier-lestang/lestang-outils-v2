@@ -1,0 +1,49 @@
+===== analyze.txt ( tail )
+   info • The local variable '_pump' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:2750:18 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_frameOf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:2754:19 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_stage' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3011:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_pump' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3022:18 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_stage' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3404:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_verticalOffset' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3417:12 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_viewport' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3428:12 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_saved' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3571:18 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_iso' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3572:18 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_description' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3576:12 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_flow' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3595:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_jpeg' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3598:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_scanPagePdf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3613:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_xmpPdf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3653:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_plainPdf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_lots_test.dart:3703:15 • no_leading_underscores_for_local_identifiers
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • test/pdf_mark_annots_test.dart:52:18 • prefer_const_constructors
+   info • The local variable '_exports' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:407:24 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_exportedIn' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:439:17 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_read' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:3506:12 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_checked' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:3620:24 • no_leading_underscores_for_local_identifiers
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • test/pdf_ocr_lots_test.dart:4250:33 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • test/pdf_ocr_lots_test.dart:4251:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • test/pdf_ocr_lots_test.dart:4252:19 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • test/pdf_ocr_lots_test.dart:4254:22 • prefer_const_constructors
+   info • Use 'const' literals as arguments to constructors of '@immutable' classes. Try adding 'const' before the literal • test/pdf_ocr_lots_test.dart:4254:42 • prefer_const_literals_to_create_immutables
+   info • The local variable '_jpeg' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4513:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_scanPdf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4526:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_replacement' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4572:28 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_jpeg' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4763:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_naps2Pdf' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4777:15 • no_leading_underscores_for_local_identifiers
+   info • The local variable '_replacement' starts with an underscore. Try renaming the variable to not start with an underscore • test/pdf_ocr_lots_test.dart:4821:28 • no_leading_underscores_for_local_identifiers
+   info • The import of 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart' is unnecessary because all of the used elements are also provided by the import of 'package:lestang_outils/pdf_editor/pdf_editor.dart'. Try removing the import directive • test/pdf_ribbon_test.dart:17:8 • unnecessary_import
+   info • The import of 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart' is unnecessary because all of the used elements are also provided by the import of 'package:lestang_outils/pdf_editor/pdf_editor.dart'. Try removing the import directive • test/pdf_ribbon_test.dart:18:8 • unnecessary_import
+   info • The import of 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_model.dart' is unnecessary because all of the used elements are also provided by the import of 'package:lestang_outils/pdf_editor/pdf_editor.dart'. Try removing the import directive • test/pdf_ribbon_test.dart:21:8 • unnecessary_import
+   info • The type name '_lot283FakeActions' isn't an UpperCamelCase identifier. Try changing the name to follow the UpperCamelCase style • test/pdf_ribbon_test.dart:219:7 • camel_case_types
+   info • The import of 'package:flutter/rendering.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • test/pixel_snap_test.dart:8:8 • unnecessary_import
+   info • Use interpolation to compose strings and values. Try using string interpolation to build the composite string • test/power_battery_test.dart:267:38 • prefer_interpolation_to_compose_strings
+   info • Use interpolation to compose strings and values. Try using string interpolation to build the composite string • test/power_battery_test.dart:280:39 • prefer_interpolation_to_compose_strings
+
+137 issues found. (ran in 4.9s)
+===== pub.txt ( tail )
+Resolving dependencies...
+Downloading packages...
+Got dependencies!
+===== test.txt ( les suites en echec )
+===== test.txt ( les lignes Expected / Actual )
+===== test.txt ( tail )
+===== linux-worker-build.txt ( tail )
