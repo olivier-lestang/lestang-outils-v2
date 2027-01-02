@@ -1,0 +1,4 @@
+===== native.txt ( le compilateur et le smoke )
+===== PDF render contract smoke (sanitizers)
+===== PDF render core smoke (sanitizers)
+===== les erreurs
