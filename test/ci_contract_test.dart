@@ -7854,8 +7854,8 @@ void main() {
       expect(provision, contains('f6385f1255f8c36d5512b0fda8bf954fdbd485aa61a7efadd593ec40ea3d8d35'));
       expect(provision, contains('HOMEBREW_NO_AUTO_UPDATE=1'));
       expect(provision, contains('Refusing an implicit CMake upgrade'));
-      expect(provision, contains('CMAKE_BIN=$cmake_bin'));
-      expect(provision, contains('CTEST_BIN=$ctest_bin'));
+      expect(provision, contains(r'CMAKE_BIN=$cmake_bin'));
+      expect(provision, contains(r'CTEST_BIN=$ctest_bin'));
     });
 
     test('the lot ceiling and the version walk to 673', () {
