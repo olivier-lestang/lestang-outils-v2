@@ -853,8 +853,7 @@ bool TestPixelSnapDigest() {
     mix_report(2, dpr, 0.0, HairlineOf(dpr));
   }
 
-  std::printf("pixel snap parity cases=%llu digest=%08x
-",
+  std::printf("pixel snap parity cases=%llu digest=%08x\n",
               static_cast<unsigned long long>(cases),
               static_cast<unsigned int>(digest));
   return Pin("the portable pixel snap matches all 10542 scenarios",
